@@ -1,32 +1,24 @@
-# React + TypeScript + Vite
+# Trainer
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+Личный тренер в iPhone (PWA): программа на 12 недель, журнал подходов, таймер отдыха, прогресс, синхронизация.
 
-Currently, two official plugins are available:
+## Стек
+React + TypeScript + Vite, Tailwind, Dexie (IndexedDB), Recharts, vite-plugin-pwa, Netlify Functions + Netlify Blobs.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## Деплой
+Пуш в `main` → Netlify собирает и выкладывает сам (`netlify.toml`).
 
-## React Compiler
+## Синхронизация
+- Функция `netlify/functions/sync.mts` (`/api/sync`) хранит снимок базы в Blobs-хранилище `trainer-sync`.
+- На Netlify нужна переменная окружения `SYNC_KEY` (Keys and secrets), видимая функциям. После добавления или смены ключа нужен новый деплой.
+- В приложении: «Ещё» → «Облако» → тот же ключ.
+- Видео техники хранятся только на телефоне и не синхронизируются.
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `tsrs` and editing `.oxlintrc.json`:
-
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+## Разработка
+```
+npm install
+npm run dev
+npx vitest run
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+Фото упражнений: [free-exercise-db](https://github.com/yuhonas/free-exercise-db) (Unlicense).

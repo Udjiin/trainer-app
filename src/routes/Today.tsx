@@ -1,0 +1,272 @@
+import { useLiveQuery } from 'dexie-react-hooks'
+import { useMemo, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { BENCH_GOAL, DAYS, MOBILITY, START_DATE, WARMUP, benchRow, cycleGoal, type DayId } from '../data/program'
+import { db } from '../db'
+import { dayInfo, humanDate, isoDate, weekDates, weekdayShort } from '../engine/calendar'
+import { fmtKg, planWorkout } from '../engine/coach'
+import { useCycleBase, useStates, useWorkouts } from '../ui/hooks'
+import { ExerciseSheet, ExerciseThumb } from '../ui/ExerciseSheet'
+import { setsText, weightText } from '../ui/format'
+import { Button, Card, Icon, Pill, TrainerSays, cx } from '../ui/kit'
+import { BodySheet } from '../ui/BodySheet'
+import { useStart } from '../ui/useStart'
+
+const WEEKDAY_FULL = ['Воскресенье', 'Понедельник', 'Вторник', 'Среда', 'Четверг', 'Пятница', 'Суббота']
+
+export function Today() {
+  const nav = useNavigate()
+  const today = isoDate()
+  const info0 = dayInfo(today)
+  const beforeStart = !info0.started
+  const target = beforeStart ? dayInfo(START_DATE) : info0
+  const workouts = useWorkouts()
+  const states = useStates()
+  const active = workouts.find((w) => w.status === 'active')
+  const start = useStart()
+  const [bodyOpen, setBodyOpen] = useState(false)
+  const [exOpen, setExOpen] = useState<string | null>(null)
+  const lastBody = useLiveQuery(() => db.body.orderBy('date').reverse().first())
+
+  const done = useMemo(() => new Set(workouts.filter((w) => w.status === 'done').map((w) => `${w.cycle}-${w.week}-${w.dayId}`)), [workouts])
+  const isDone = (iso: string) => {
+    const d = dayInfo(iso)
+    return d.slot.startsWith('rest') ? false : done.has(`${d.cycle}-${d.week}-${d.slot}`)
+  }
+
+  const dates = weekDates(target.week || 1, target.cycle || 1)
+  const missed = beforeStart
+    ? []
+    : dates.filter((iso) => iso < today && !dayInfo(iso).slot.startsWith('rest') && !isDone(iso))
+
+  const isTraining = !target.slot.startsWith('rest')
+  const todayDone = isTraining && isDone(target.date)
+  const base = useCycleBase(Math.max(1, target.cycle))
+  const plan = isTraining ? planWorkout(target.slot as DayId, { ...target, benchBase: base }, states) : null
+  const block = benchRow(target.week || 1, base)
+  const newCycle = target.cycle > 1 && target.week === 1
+  const bench = states.bench?.bestE1rm ?? 77
+  const doneThisWeek = dates.filter(isDone).length
+
+  const trainerLines: string[] = beforeStart
+    ? ['Старт завтра: Верх A. Жим 62,5 кг, 4 подхода по 5 раз.', 'Сегодня: еда, вода, сон 8 часов. Креатин 5 г.']
+    : active
+      ? ['Тренировка не закончена. Возвращайся и добивай.']
+      : todayDone
+        ? ['Сегодня отработал. Теперь белок и сон.']
+        : isTraining
+          ? [newCycle ? `Цикл ${target.cycle}. База жима ${fmtKg(base)} кг, цель цикла ${fmtKg(cycleGoal(base))}. Веса пересчитаны.` : `${plan!.title}. ${plan!.light ? 'Разгрузка — работай легко и чисто.' : 'Без отговорок.'}`, missed.length ? `Пропущено на этой неделе: ${missed.length}. Компенсируем.` : 'Неделя идёт по плану.']
+          : [target.slot === 'restPadel' ? 'Отдых или падел. Мобильность 15 минут — обязательно.' : 'День восстановления. 15 минут мобильности, белок 150+ г.']
+
+  return (
+    <div className="rise">
+      <div className="safe-top px-5 pb-2">
+        <div className="pt-3 text-[13px] font-medium uppercase tracking-wider text-mute">
+          {WEEKDAY_FULL[new Date().getDay()]}, {humanDate(today)}
+        </div>
+        <div className="flex items-end justify-between">
+          <h1 className="text-[34px] font-bold leading-tight tracking-tight">{beforeStart ? 'Завтра старт' : 'Сегодня'}</h1>
+          {!beforeStart && (
+            <Pill tone={target.isDeload ? 'sky' : 'lime'}>
+              Неделя {target.week} · {block?.block}
+            </Pill>
+          )}
+        </div>
+      </div>
+
+      <div className="space-y-4 px-5">
+        {/* полоска недели */}
+        <div className="flex justify-between gap-1.5">
+          {dates.map((iso) => {
+            const d = dayInfo(iso)
+            const rest = d.slot.startsWith('rest')
+            const isToday = iso === today
+            const ok = isDone(iso)
+            const miss = !rest && !ok && iso < today
+            return (
+              <div
+                key={iso}
+                className={cx(
+                  'flex flex-1 flex-col items-center gap-1 rounded-2xl py-2',
+                  isToday ? 'bg-lime text-black' : 'bg-card',
+                )}
+              >
+                <span className={cx('text-[11px] font-semibold uppercase', isToday ? 'text-black/70' : 'text-mute')}>{weekdayShort(iso)}</span>
+                <span className="text-[16px] font-bold tabular">{Number(iso.slice(8))}</span>
+                <span
+                  className={cx(
+                    'h-1.5 w-1.5 rounded-full',
+                    ok ? (isToday ? 'bg-black' : 'bg-lime') : miss ? 'bg-rose' : rest ? 'bg-transparent' : isToday ? 'bg-black/40' : 'bg-line',
+                  )}
+                />
+              </div>
+            )
+          })}
+        </div>
+
+        <TrainerSays lines={trainerLines} />
+
+        {active && (
+          <Card className="glow border border-lime/30" onClick={() => nav(`/workout/${active.id}`)}>
+            <div className="flex items-center justify-between">
+              <div>
+                <Pill tone="lime">
+                  <span className="h-2 w-2 animate-pulse rounded-full bg-lime" /> Идёт
+                </Pill>
+                <div className="mt-2 text-[22px] font-bold">{DAYS[active.dayId].title}</div>
+              </div>
+              <div className="flex h-14 w-14 items-center justify-center rounded-full bg-lime text-black">
+                <Icon name="play" />
+              </div>
+            </div>
+          </Card>
+        )}
+
+        {/* основная карточка дня */}
+        {isTraining && plan && !active && (
+          <div className="overflow-hidden rounded-[28px] bg-gradient-to-br from-[#1f2a10] via-card to-card p-5">
+            <div className="flex items-start justify-between">
+              <div>
+                <div className="text-[13px] font-semibold uppercase tracking-wider text-lime">
+                  {beforeStart ? `Вс, ${humanDate(START_DATE)}` : plan.light ? 'Разгрузка' : 'Тренировка дня'}
+                </div>
+                <div className="mt-1 text-[30px] font-bold leading-none">{plan.title}</div>
+                <div className="mt-1 text-[16px] text-mute">{plan.subtitle}</div>
+              </div>
+              <div className="text-right text-[13px] text-mute">
+                <div className="tabular">{plan.items.reduce((a, i) => a + i.sets, 0)} подх.</div>
+                <div>60–75 мин</div>
+              </div>
+            </div>
+
+            <div className="mt-4 space-y-1.5">
+              {plan.items.map((it) => (
+                <button
+                  key={it.exercise.id}
+                  onClick={() => setExOpen(it.exercise.id)}
+                  className="press flex w-full items-center gap-3 rounded-2xl bg-black/25 p-2 pr-3.5 text-left"
+                >
+                  <ExerciseThumb id={it.exercise.id} />
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate text-[15px] font-semibold">{it.exercise.short ?? it.exercise.name}</div>
+                    <div className="text-[13px] leading-snug text-mute">{setsText(it)}</div>
+                  </div>
+                  <div className="shrink-0 text-right text-[15px] font-bold tabular">{weightText(it)}</div>
+                </button>
+              ))}
+              <div className="pt-1 text-center text-[12px] text-mute">Нажми на упражнение — покажу, как делать</div>
+            </div>
+
+            {todayDone ? (
+              <div className="mt-4 flex items-center justify-center gap-2 rounded-2xl bg-lime/15 py-4 font-semibold text-lime">
+                <Icon name="check" /> Сделано
+              </div>
+            ) : (
+              <Button className="glow mt-4 w-full" onClick={() => start(target.date, target.slot as DayId)}>
+                <Icon name="play" size={18} /> {beforeStart ? 'Начать сейчас' : 'Начать тренировку'}
+              </Button>
+            )}
+            <details className="mt-3 text-[14px] text-mute">
+              <summary className="cursor-pointer list-none text-center">Разминка 8 минут ▾</summary>
+              <ul className="mt-2 space-y-1">
+                {WARMUP[plan.dayId.startsWith('upper') ? 'upper' : 'lower'].map((w) => (
+                  <li key={w}>• {w}</li>
+                ))}
+              </ul>
+            </details>
+          </div>
+        )}
+
+        {!isTraining && !beforeStart && (
+          <Card>
+            <div className="flex items-center gap-2 text-[13px] font-semibold uppercase tracking-wider text-sky">
+              <Icon name="leaf" size={16} /> {target.slot === 'restPadel' ? 'Отдых / падел' : 'Отдых'}
+            </div>
+            <div className="mt-1 text-[22px] font-bold">Мобильность и осанка</div>
+            <div className="text-[14px] text-mute">15–20 минут дома</div>
+            <MobilityList />
+          </Card>
+        )}
+
+        {missed.length > 0 && !active && (
+          <Card>
+            <div className="text-[13px] font-semibold uppercase tracking-wider text-ember">Пропущено</div>
+            <div className="mt-2 space-y-2">
+              {missed.map((iso) => {
+                const d = dayInfo(iso)
+                return (
+                  <div key={iso} className="flex items-center justify-between">
+                    <div>
+                      <div className="font-semibold">{DAYS[d.slot as DayId].title}</div>
+                      <div className="text-[13px] text-mute">
+                        {weekdayShort(iso)}, {humanDate(iso)}
+                      </div>
+                    </div>
+                    <Button kind="soft" className="h-11 text-[15px]" onClick={() => start(iso, d.slot as DayId)}>
+                      Сделать сегодня
+                    </Button>
+                  </div>
+                )
+              })}
+            </div>
+          </Card>
+        )}
+
+        <div className="grid grid-cols-2 gap-3">
+          <Card onClick={() => setBodyOpen(true)}>
+            <div className="flex items-center gap-1.5 text-[13px] text-mute">
+              <Icon name="scale" size={16} /> Вес тела
+            </div>
+            <div className="mt-2 text-[28px] font-bold tabular">
+              {lastBody?.weightKg ? fmtKg(lastBody.weightKg) : '—'}
+              <span className="ml-1 text-[15px] font-medium text-mute">кг</span>
+            </div>
+            <div className="text-[12px] text-lime">+ записать</div>
+          </Card>
+          <Card onClick={() => nav('/progress')}>
+            <div className="flex items-center gap-1.5 text-[13px] text-mute">
+              <Icon name="bolt" size={16} /> Жим 1ПМ
+            </div>
+            <div className="mt-2 text-[28px] font-bold tabular">
+              {fmtKg(Math.round(bench * 2) / 2)}
+              <span className="ml-1 text-[15px] font-medium text-mute">/ {BENCH_GOAL}</span>
+            </div>
+            <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-line">
+              <div className="h-full rounded-full bg-lime" style={{ width: `${Math.min(100, (bench / BENCH_GOAL) * 100)}%` }} />
+            </div>
+          </Card>
+        </div>
+
+        {!beforeStart && (
+          <div className="text-center text-[13px] text-mute">
+            На этой неделе: {doneThisWeek} из 5 тренировок
+          </div>
+        )}
+      </div>
+      <BodySheet open={bodyOpen} onClose={() => setBodyOpen(false)} />
+      <ExerciseSheet id={exOpen} onClose={() => setExOpen(null)} />
+    </div>
+  )
+}
+
+function MobilityList() {
+  const key = `mob-${isoDate()}`
+  const [done, setDone] = useState<number[]>(() => JSON.parse(localStorage.getItem(key) ?? '[]'))
+  const toggle = (i: number) => {
+    const next = done.includes(i) ? done.filter((x) => x !== i) : [...done, i]
+    setDone(next)
+    localStorage.setItem(key, JSON.stringify(next))
+  }
+  return (
+    <div className="mt-3 space-y-1.5">
+      {MOBILITY.map((m, i) => (
+        <button key={m} onClick={() => toggle(i)} className="press flex w-full items-center gap-3 rounded-2xl bg-card2 px-3.5 py-3 text-left">
+          <span className={cx('flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2', done.includes(i) ? 'border-sky bg-sky text-black' : 'border-line')}>
+            {done.includes(i) && <Icon name="check" size={14} />}
+          </span>
+          <span className={cx('text-[15px]', done.includes(i) && 'text-mute line-through')}>{m}</span>
+        </button>
+      ))}
+    </div>
+  )
+}

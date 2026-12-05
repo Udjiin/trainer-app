@@ -1,0 +1,324 @@
+import {
+  benchRow,
+  DAYS,
+  EXERCISES,
+  WEEK_RIR,
+  type DayId,
+  type Exercise,
+  type Prescription,
+} from '../data/program'
+import type { DayInfo } from './calendar'
+import type { Checkin, ExerciseState, SetLog, Workout } from './types'
+
+// ---------- числа ----------
+
+export function roundTo(kg: number, step: number): number {
+  const s = step > 0 ? step : 0.5
+  return Math.round(kg / s) * s
+}
+
+export function roundDown(kg: number, step: number): number {
+  const s = step > 0 ? step : 0.5
+  return Math.floor(kg / s + 1e-9) * s
+}
+
+/** Формула Эпли, для повторов > 10 оценка ненадёжна, ограничиваем. */
+export function e1rm(weight: number, reps: number): number {
+  if (weight <= 0 || reps <= 0) return 0
+  if (reps === 1) return weight
+  return weight * (1 + Math.min(reps, 10) / 30)
+}
+
+export function fmtKg(kg: number | null | undefined): string {
+  if (kg === null || kg === undefined) return '—'
+  return Number.isInteger(kg) ? String(kg) : kg.toFixed(1).replace('.', ',')
+}
+
+function weightStep(ex: Exercise): number {
+  if (ex.stepKg > 0) return ex.stepKg
+  return 2.5
+}
+
+// ---------- план дня ----------
+
+export interface PlannedItem {
+  exercise: Exercise
+  sets: number
+  repsMin: number
+  repsMax: number
+  rir: number | null
+  restSec: number
+  kg: number | null
+  note?: string
+}
+
+export interface PlannedWorkout {
+  dayId: DayId
+  title: string
+  subtitle: string
+  week: number
+  light: boolean
+  test: boolean
+  items: PlannedItem[]
+}
+
+function itemRir(pr: Prescription, week: number, light: boolean): number | null {
+  if (pr.rir === null) return null
+  if (light) return 4
+  if (pr.rir >= 2) return WEEK_RIR[week] ?? pr.rir
+  return pr.rir
+}
+
+export function planWorkout(
+  dayId: DayId,
+  info: Pick<DayInfo, 'week' | 'isDeload' | 'isTest'> & { benchBase?: number },
+  states: Record<string, ExerciseState | undefined>,
+  forceLight = false,
+): PlannedWorkout {
+  const day = DAYS[dayId]
+  const week = Math.max(1, info.week)
+  const light = info.isDeload || forceLight
+
+  if (info.isTest && dayId === 'upperC') {
+    const best = states.bench?.bestE1rm ?? 77
+    return {
+      dayId,
+      title: 'Тест 1ПМ',
+      subtitle: 'Жим лёжа',
+      week,
+      light: false,
+      test: true,
+      items: [
+        {
+          exercise: EXERCISES.bench,
+          sets: 1,
+          repsMin: 1,
+          repsMax: 1,
+          rir: 0,
+          restSec: 300,
+          kg: roundTo(Math.max(best, 80), 2.5),
+          note: 'Разминка: 50%×5, 70%×3, 80%×2, 90%×1. Затем 1–3 попытки, шаг 2,5 кг. Со страхующим.',
+        },
+      ],
+    }
+  }
+
+  const items = day.items.map((pr): PlannedItem => {
+    const ex = EXERCISES[pr.exerciseId]
+    const st = states[pr.exerciseId]
+    let sets = pr.sets
+    let repsMin = pr.repsMin
+    let repsMax = pr.repsMax
+    let rir = itemRir(pr, week, light)
+    let kg: number | null = st?.weight ?? pr.startKg
+    let note: string | undefined
+
+    if (ex.progression === 'bench_heavy') {
+      const row = benchRow(week, info.benchBase)
+      sets = row.sets
+      repsMin = repsMax = row.reps
+      rir = row.rir
+      kg = row.kg
+      if (!info.isDeload && st?.holdKg && st.holdKg < row.kg) {
+        kg = st.holdKg
+        note = 'Вес удержан после недобора'
+      }
+      if (info.isDeload || !forceLight) return { exercise: ex, sets, repsMin, repsMax, rir, restSec: pr.restSec, kg, note }
+    }
+
+    if (light) {
+      sets = Math.max(2, Math.round(sets * 0.55))
+      if (kg !== null) kg = roundDown(kg * 0.875, weightStep(ex))
+      note = note ?? 'Разгрузка: меньше подходов, вес −12%'
+    }
+    return { exercise: ex, sets, repsMin, repsMax, rir, restSec: pr.restSec, kg, note }
+  })
+
+  return { dayId, title: day.title, subtitle: day.subtitle, week, light, test: false, items }
+}
+
+// ---------- внутри тренировки ----------
+
+export interface Advice {
+  kind: 'ok' | 'up' | 'down' | 'swap' | 'stop'
+  kg: number | null
+  text: string
+}
+
+/** Совет на следующий подход после записи текущего. */
+export function adviseNextSet(item: PlannedItem, last: SetLog): Advice {
+  const step = weightStep(item.exercise)
+  if (last.pain >= 7) {
+    return { kind: 'stop', kg: null, text: 'Боль 7+. Упражнение закончено. Не терпи — к врачу или физиотерапевту.' }
+  }
+  if (last.pain >= 4) {
+    return {
+      kind: 'swap',
+      kg: roundDown(last.weight * 0.8, step),
+      text: `Боль ${last.pain}/10. Меняем на замену из той же группы, вес −20%.`,
+    }
+  }
+  if (item.rir === null || last.rir === null) return { kind: 'ok', kg: last.weight, text: 'Тот же вес.' }
+  const diff = last.rir - item.rir
+  if (last.reps < item.repsMin && diff <= 0) {
+    return { kind: 'down', kg: roundDown(last.weight * 0.95, step), text: 'Недобор. Следующий подход −5%.' }
+  }
+  if (diff <= -2) {
+    return { kind: 'down', kg: roundDown(last.weight * 0.95, step), text: `RIR ${last.rir} вместо ${item.rir}. Снимаем 5%.` }
+  }
+  if (diff >= 2 && item.exercise.progression !== 'bench_heavy') {
+    return { kind: 'up', kg: last.weight + step, text: `Слишком легко. +${fmtKg(step)} кг.` }
+  }
+  if (diff >= 2) {
+    return { kind: 'up', kg: last.weight + 2.5, text: 'Легко пошло. +2,5 кг.' }
+  }
+  return { kind: 'ok', kg: last.weight, text: 'В цель. Тот же вес.' }
+}
+
+// ---------- после тренировки ----------
+
+export interface ProgressDecision {
+  exerciseId: string
+  action: 'increase' | 'keep' | 'decrease'
+  oldKg: number | null
+  newKg: number | null
+  reason: string
+  state: ExerciseState
+  e1rm?: number
+  pr?: boolean
+}
+
+function workingWeight(sets: SetLog[]): number {
+  const counts = new Map<number, number>()
+  for (const s of sets) counts.set(s.weight, (counts.get(s.weight) ?? 0) + 1)
+  let best = 0
+  let n = -1
+  for (const [w, c] of counts) if (c > n || (c === n && w > best)) ((best = w), (n = c))
+  return best
+}
+
+export function progressExercise(
+  item: PlannedItem,
+  sets: SetLog[],
+  prev: ExerciseState | undefined,
+  ctx: { week: number; light: boolean },
+): ProgressDecision | null {
+  const ex = item.exercise
+  if (ex.progression === 'none' || sets.length === 0) return null
+  const base: ExerciseState = prev ?? { exerciseId: ex.id, weight: item.kg, failStreak: 0 }
+  const work = workingWeight(sets)
+  const step = weightStep(ex)
+  const enough = sets.length >= item.sets
+  const rirOk = (s: SetLog) => item.rir === null || s.rir === null || s.rir >= item.rir
+  const hit = enough && sets.every((s) => s.reps >= item.repsMin && rirOk(s))
+  const top = enough && sets.every((s) => s.reps >= item.repsMax && rirOk(s))
+  const best = Math.max(...sets.map((s) => e1rm(s.weight, s.reps)))
+  const prevBest = base.bestE1rm ?? 0
+  const pr = best > prevBest + 0.01 && prevBest > 0
+  const bestE1rm = Math.max(best, prevBest)
+  const painStop = sets.some((s) => s.pain >= 4)
+
+  const out = (action: ProgressDecision['action'], newKg: number | null, reason: string, patch: Partial<ExerciseState> = {}) => ({
+    exerciseId: ex.id,
+    action,
+    oldKg: work,
+    newKg,
+    reason,
+    e1rm: best,
+    pr,
+    state: { ...base, weight: newKg, bestE1rm, updatedAt: Date.now(), ...patch },
+  })
+
+  if (ctx.light) return out('keep', base.weight ?? work, 'Разгрузка — веса не трогаем.')
+  if (painStop) return out('keep', roundDown(work * 0.8, step), 'Была боль 4+. Следующий раз −20%, смотрим на ощущения.', { failStreak: 0 })
+
+  switch (ex.progression) {
+    case 'bench_heavy': {
+      if (hit) return out('increase', work, 'Все подходы в цель. Дальше по таблице блока.', { holdKg: null, failStreak: 0 })
+      const fs = base.failStreak + 1
+      if (fs >= 2) {
+        const kg = roundDown(work * 0.95, 2.5)
+        return out('decrease', kg, 'Второй недобор подряд. −5% и снова вверх.', { holdKg: kg, failStreak: 0 })
+      }
+      return out('keep', work, 'Недобор. Вес остаётся до чистого выполнения.', { holdKg: work, failStreak: fs })
+    }
+    case 'linear': {
+      if (hit) {
+        const big = (ex.id === 'squat' || ex.id === 'trapBar') && ctx.week <= 6
+        const inc = big ? 5 : step
+        return out('increase', work + inc, `Все подходы чисто. +${fmtKg(inc)} кг.`, { failStreak: 0 })
+      }
+      const fs = base.failStreak + 1
+      if (fs >= 2) return out('decrease', roundDown(work * 0.9, step), 'Два срыва подряд. −10%.', { failStreak: 0 })
+      return out('keep', work, 'Не добрал. Повторяем вес.', { failStreak: fs })
+    }
+    case 'pullup': {
+      if (enough && sets.every((s) => s.reps >= 10 && rirOk(s)))
+        return out('increase', work + 2.5, '10+ во всех подходах. Вешаем +2,5 кг.', { failStreak: 0 })
+      return out('keep', work, 'Добираем повторы до 10 во всех подходах.')
+    }
+    case 'double':
+    default: {
+      if (top && step > 0) return out('increase', work + step, `Верх диапазона взят. +${fmtKg(step)} кг, снова с низа.`, { failStreak: 0 })
+      return out('keep', work, `Держим вес, пока не возьмёшь ${item.repsMax} во всех подходах.`)
+    }
+  }
+}
+
+// ---------- триггеры разгрузки ----------
+
+export interface Trigger {
+  level: 'warn' | 'stop'
+  text: string
+}
+
+export function preWorkoutTriggers(checkin: Checkin, history: Workout[], daysSinceLast: number | null): Trigger[] {
+  const t: Trigger[] = []
+  if (checkin.pain >= 7) t.push({ level: 'stop', text: 'Боль 7+. Сегодня без тренировки — к врачу или физиотерапевту.' })
+  else if (checkin.pain >= 4) t.push({ level: 'warn', text: `Боль ${checkin.pain}/10. Облегчённая тренировка, больные движения — на замену.` })
+
+  const recent = history.filter((w) => w.status === 'done').slice(-2)
+  const lowSleep = [...recent.map((w) => w.checkin.sleep), checkin.sleep].filter((s) => s < 6).length
+  if (lowSleep >= 3) t.push({ level: 'warn', text: 'Сон меньше 6 часов три раза подряд. Включаю разгрузку.' })
+
+  const tired = history.filter((w) => w.status === 'done').slice(-3)
+  if (tired.length === 3 && tired.every((w) => (w.effort ?? 0) >= 8))
+    t.push({ level: 'warn', text: 'Тяжесть 8+ три тренировки подряд. Пора разгрузиться.' })
+
+  if (checkin.feel <= 3) t.push({ level: 'warn', text: `Самочувствие ${checkin.feel}/10. Облегчённый вариант будет умнее.` })
+  if (daysSinceLast !== null && daysSinceLast >= 8)
+    t.push({ level: 'warn', text: `Перерыв ${daysSinceLast} дн. Первая неделя −10% по весам.` })
+  return t
+}
+
+// ---------- голос тренера ----------
+
+export function setCommand(item: PlannedItem, setNo: number): string {
+  const kg = item.kg === null ? 'Подбери вес' : `${fmtKg(item.kg)} кг`
+  const reps = item.repsMin === item.repsMax ? `${item.repsMin}` : `${item.repsMin}–${item.repsMax}`
+  const rir = item.rir === null ? '' : `, RIR ${item.rir}`
+  return `Подход ${setNo}: ${kg} × ${reps}${rir}. Работай.`
+}
+
+export function verdict(decisions: ProgressDecision[], sets: SetLog[], planned: PlannedWorkout, effort: number): string[] {
+  const lines: string[] = []
+  const tonnage = sets.reduce((a, s) => a + s.weight * s.reps, 0)
+  const ups = decisions.filter((d) => d.action === 'increase' && d.newKg !== d.oldKg)
+  const downs = decisions.filter((d) => d.action === 'decrease')
+  const prs = decisions.filter((d) => d.pr)
+  const plannedSets = planned.items.reduce((a, i) => a + i.sets, 0)
+
+  if (sets.length < plannedSets * 0.7) lines.push(`Сделано ${sets.length} из ${plannedSets} подходов. Это не тренировка, это разминка. В следующий раз — до конца.`)
+  else lines.push(`${sets.length} подходов, ${Math.round(tonnage).toLocaleString('ru-RU')} кг тоннажа. Записано.`)
+
+  for (const d of prs) {
+    const name = EXERCISES[d.exerciseId]?.short ?? EXERCISES[d.exerciseId]?.name
+    lines.push(`Рекорд: ${name}, оценка 1ПМ ${fmtKg(Math.round((d.e1rm ?? 0) * 2) / 2)} кг. Заслужил.`)
+  }
+  if (ups.length) lines.push(`Вверх в следующий раз: ${ups.map((d) => EXERCISES[d.exerciseId]?.short ?? EXERCISES[d.exerciseId]?.name).join(', ')}.`)
+  if (downs.length) lines.push(`Откат: ${downs.map((d) => EXERCISES[d.exerciseId]?.short ?? EXERCISES[d.exerciseId]?.name).join(', ')}. Без паники, так строится сила.`)
+  if (effort >= 9) lines.push('Тяжесть 9+. Сон и еда сегодня — часть тренировки.')
+  if (!ups.length && !downs.length && !prs.length && !planned.light) lines.push('Веса держим. Чисто выполни их — и пойдём выше.')
+  if (planned.light) lines.push('Разгрузка выполнена. Тело восстанавливается — не геройствуй до следующей недели.')
+  return lines
+}

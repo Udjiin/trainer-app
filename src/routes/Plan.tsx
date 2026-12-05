@@ -1,0 +1,160 @@
+import { useMemo, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { CYCLE_WEEKS, DAYS, benchRow, cycleGoal, type DayId } from '../data/program'
+import { dayInfo, humanDate, isoDate, shortDate, weekDates, weekdayShort } from '../engine/calendar'
+import { fmtKg, planWorkout } from '../engine/coach'
+import { ExerciseSheet, ExerciseThumb } from '../ui/ExerciseSheet'
+import { plural, setsText, weightText } from '../ui/format'
+import { useCycleBase, useStates, useWorkouts } from '../ui/hooks'
+import { Button, Header, Pill, Sheet, cx } from '../ui/kit'
+import { useStart } from '../ui/useStart'
+
+const BLOCK_TONE: Record<string, string> = {
+  Накопление: 'text-lime',
+  'Сила + объём': 'text-ember',
+  Интенсификация: 'text-rose',
+  Разгрузка: 'text-sky',
+  'Разгрузка + тест': 'text-sky',
+}
+
+export function Plan() {
+  const today = isoDate()
+  const info = dayInfo(today)
+  const cycle = Math.max(1, info.cycle)
+  const curWeek = info.started ? info.week : 1
+  const workouts = useWorkouts()
+  const states = useStates()
+  const nav = useNavigate()
+  const [open, setOpen] = useState<string | null>(null)
+  const start = useStart()
+  const base = useCycleBase(cycle)
+  const [exOpen, setExOpen] = useState<string | null>(null)
+
+  const doneMap = useMemo(() => {
+    const m = new Map<string, number>()
+    for (const w of workouts) if (w.status === 'done' && w.id) m.set(`${w.cycle}-${w.week}-${w.dayId}`, w.id)
+    return m
+  }, [workouts])
+
+  const sel = open ? dayInfo(open) : null
+  const selPlan = sel && !sel.slot.startsWith('rest') ? planWorkout(sel.slot as DayId, { ...sel, benchBase: base }, states) : null
+  const selDoneId = sel ? doneMap.get(`${sel.cycle || 1}-${sel.week || 1}-${sel.slot}`) : undefined
+
+  return (
+    <div className="rise">
+      <Header sub={`Цикл ${cycle} · цель жима ${fmtKg(cycleGoal(base))} кг`} title="План" />
+      <div className="space-y-3 px-5">
+        <div className="flex gap-4 text-[13px] text-mute">
+          <span><b className="text-lime">A B C</b> — верх</span>
+          <span><b className="text-sky">A B</b> — низ</span>
+          <span><b className="text-ink">·</b> — отдых</span>
+        </div>
+        {Array.from({ length: CYCLE_WEEKS }, (_, i) => i + 1).map((week) => {
+          const dates = weekDates(week, cycle)
+          const b = benchRow(week, base)
+          const isCur = week === curWeek
+          const past = info.started && week < curWeek
+          const doneN = dates.filter((d) => doneMap.has(`${cycle}-${week}-${dayInfo(d).slot}`)).length
+          return (
+            <div key={week} className={cx('rounded-3xl p-4', isCur ? 'bg-card ring-1 ring-lime/40' : 'bg-card', past && 'opacity-60')}>
+              <div className="flex items-start justify-between">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="text-[19px] font-bold">Неделя {week}</span>
+                    {isCur && <Pill tone="lime">сейчас</Pill>}
+                  </div>
+                  <div className={cx('text-[13px] font-semibold', BLOCK_TONE[b.block])}>{b.block}</div>
+                </div>
+                <div className="text-right">
+                  <div className="text-[12px] text-mute">Жим лёжа</div>
+                  <div className="text-[17px] font-bold tabular">{week === 12 ? 'тест на максимум' : `${fmtKg(b.kg)} кг`}</div>
+                  {week !== 12 && (
+                    <div className="text-[12px] text-mute">
+                      {b.sets} {plural(b.sets, 'подход', 'подхода', 'подходов')} по {b.reps}
+                    </div>
+                  )}
+                </div>
+              </div>
+              <div className="mt-3 flex gap-1.5">
+                {dates.map((d) => {
+                  const di = dayInfo(d)
+                  const rest = di.slot.startsWith('rest')
+                  const done = doneMap.has(`${cycle}-${week}-${di.slot}`)
+                  const isToday = d === today
+                  const miss = !rest && !done && d < today && info.started
+                  return (
+                    <button
+                      key={d}
+                      onClick={() => setOpen(d)}
+                      className={cx(
+                        'press flex flex-1 flex-col items-center rounded-xl py-2',
+                        done ? 'bg-lime text-black' : rest ? 'bg-transparent' : miss ? 'bg-rose/15' : 'bg-card2',
+                        isToday && !done && 'ring-2 ring-lime',
+                      )}
+                    >
+                      <span className={cx('text-[10px] font-semibold uppercase', done ? 'text-black/60' : 'text-mute')}>{weekdayShort(d)}</span>
+                      <span className={cx('text-[15px] font-bold', !rest && !done && (di.slot.startsWith('upper') ? 'text-lime' : 'text-sky'))}>{rest ? '·' : DAYS[di.slot as DayId].title.slice(-1)}</span>
+                    </button>
+                  )
+                })}
+              </div>
+              <div className="mt-2 flex justify-between text-[12px] text-mute">
+                <span>
+                  {shortDate(dates[0])} – {shortDate(dates[6])}
+                </span>
+                <span className="tabular">{doneN}/5</span>
+              </div>
+            </div>
+          )
+        })}
+      </div>
+
+      <Sheet open={open !== null} onClose={() => setOpen(null)} title={selPlan ? `${selPlan.title} · ${selPlan.subtitle}` : 'Отдых'}>
+        {sel && (
+          <div className="pb-4">
+            <div className="mb-3 text-[14px] text-mute">
+              {weekdayShort(sel.date)}, {humanDate(sel.date)} · неделя {sel.week || 1}
+              {sel.isDeload && ' · разгрузка'}
+            </div>
+            {selPlan ? (
+              <>
+                <div className="space-y-1.5">
+                  {selPlan.items.map((it) => (
+                    <button key={it.exercise.id} onClick={() => setExOpen(it.exercise.id)} className="press flex w-full items-center gap-3 rounded-2xl bg-card2 p-2 pr-3.5 text-left">
+                      <ExerciseThumb id={it.exercise.id} />
+                      <div className="min-w-0 flex-1">
+                        <div className="truncate text-[15px] font-semibold">{it.exercise.short ?? it.exercise.name}</div>
+                        <div className="text-[13px] leading-snug text-mute">{setsText(it)}</div>
+                      </div>
+                      <div className="shrink-0 text-[15px] font-bold tabular">{weightText(it)}</div>
+                    </button>
+                  ))}
+                </div>
+                <div className="mt-4">
+                  {selDoneId ? (
+                    <Button kind="soft" className="w-full" onClick={() => nav(`/summary/${selDoneId}`)}>
+                      Открыть разбор
+                    </Button>
+                  ) : (
+                    <Button
+                      className="w-full"
+                      onClick={() => {
+                        start(sel.date, sel.slot as DayId)
+                        setOpen(null)
+                      }}
+                    >
+                      Провести сегодня
+                    </Button>
+                  )}
+                </div>
+              </>
+            ) : (
+              <p className="text-[15px] text-mute">Мобильность 15–20 минут или падел. Не играй накануне Низа A.</p>
+            )}
+          </div>
+        )}
+      </Sheet>
+      <ExerciseSheet id={exOpen} onClose={() => setExOpen(null)} />
+    </div>
+  )
+}

@@ -1,0 +1,68 @@
+import type { DayId } from '../data/program'
+
+export interface Checkin {
+  sleep: number
+  feel: number
+  pain: number
+  painWhere?: string
+}
+
+export interface Workout {
+  id?: number
+  date: string
+  week: number
+  cycle: number
+  dayId: DayId
+  status: 'active' | 'done'
+  light: boolean
+  test: boolean
+  checkin: Checkin
+  startedAt: number
+  finishedAt?: number
+  effort?: number
+  notes?: string
+  /** exerciseId -> название замены */
+  swaps: Record<string, string>
+  skipped: string[]
+  verdict?: string[]
+  /** базовый 1ПМ жима в этом цикле (для цикла 2+) */
+  benchBase?: number
+}
+
+export interface SetLog {
+  id?: number
+  workoutId: number
+  exerciseId: string
+  setIndex: number
+  weight: number
+  reps: number
+  rir: number | null
+  pain: number
+  at: number
+}
+
+export interface ExerciseState {
+  exerciseId: string
+  weight: number | null
+  failStreak: number
+  holdKg?: number | null
+  bestE1rm?: number
+  updatedAt?: number
+}
+
+export interface BodyMetric {
+  date: string
+  weightKg?: number
+  waistCm?: number
+}
+
+export interface CoachEvent {
+  id?: number
+  date: string
+  workoutId: number
+  exerciseId: string
+  action: 'increase' | 'keep' | 'decrease'
+  oldKg: number | null
+  newKg: number | null
+  reason: string
+}

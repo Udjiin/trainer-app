@@ -1,0 +1,254 @@
+import { createPortal } from 'react-dom'
+import { useEffect, type ReactNode } from 'react'
+import { fmtKg } from '../engine/coach'
+
+export function cx(...c: (string | false | null | undefined)[]) {
+  return c.filter(Boolean).join(' ')
+}
+
+export function Card({ children, className, onClick }: { children: ReactNode; className?: string; onClick?: () => void }) {
+  return (
+    <div onClick={onClick} className={cx('rounded-3xl bg-card p-4', onClick && 'press cursor-pointer', className)}>
+      {children}
+    </div>
+  )
+}
+
+type BtnKind = 'primary' | 'ghost' | 'soft' | 'danger'
+export function Button({
+  children,
+  onClick,
+  kind = 'primary',
+  className,
+  disabled,
+  type = 'button',
+}: {
+  children: ReactNode
+  onClick?: () => void
+  kind?: BtnKind
+  className?: string
+  disabled?: boolean
+  type?: 'button' | 'submit'
+}) {
+  const k: Record<BtnKind, string> = {
+    primary: 'bg-lime text-black font-semibold',
+    soft: 'bg-card2 text-ink font-medium',
+    ghost: 'bg-transparent text-mute font-medium',
+    danger: 'bg-rose/15 text-rose font-semibold',
+  }
+  return (
+    <button
+      type={type}
+      disabled={disabled}
+      onClick={onClick}
+      className={cx('press flex h-14 items-center justify-center gap-2 rounded-2xl px-5 text-[17px] disabled:opacity-40', k[kind], className)}
+    >
+      {children}
+    </button>
+  )
+}
+
+export function Header({ title, sub, right, back }: { title: string; sub?: string; right?: ReactNode; back?: () => void }) {
+  return (
+    <div className="safe-top sticky top-0 z-20 bg-bg/85 px-5 pb-3 backdrop-blur-xl">
+      <div className="flex items-end justify-between gap-3 pt-2">
+        <div className="min-w-0">
+          {back && (
+            <button onClick={back} className="press -ml-1 mb-1 flex items-center gap-1 text-[15px] text-lime">
+              <Icon name="back" size={18} /> Назад
+            </button>
+          )}
+          {sub && <div className="text-[13px] font-medium uppercase tracking-wider text-mute">{sub}</div>}
+          <h1 className="truncate text-[30px] font-bold leading-tight tracking-tight">{title}</h1>
+        </div>
+        {right}
+      </div>
+    </div>
+  )
+}
+
+export function Stepper({
+  value,
+  onChange,
+  step,
+  min = 0,
+  label,
+  unit,
+  big,
+}: {
+  value: number
+  onChange: (v: number) => void
+  step: number
+  min?: number
+  label: string
+  unit?: string
+  big?: boolean
+}) {
+  const dec = () => onChange(Math.max(min, Math.round((value - step) * 100) / 100))
+  const inc = () => onChange(Math.round((value + step) * 100) / 100)
+  return (
+    <div className="min-w-0 flex-1 rounded-2xl bg-card2 p-2">
+      <div className="text-center text-[12px] font-medium uppercase tracking-wider text-mute">{label}</div>
+      <div className="mt-1 flex items-center justify-between">
+        <button onClick={dec} className="press flex h-12 w-10 shrink-0 items-center justify-center rounded-xl bg-bg/60 text-2xl text-ink" aria-label="меньше">
+          −
+        </button>
+        <div className="tabular min-w-0 flex-1 text-center">
+          <input
+            inputMode="decimal"
+            value={fmtKg(value)}
+            onChange={(e) => {
+              const n = Number(e.target.value.replace(',', '.'))
+              if (!Number.isNaN(n)) onChange(n)
+            }}
+            className={cx('w-full min-w-0 bg-transparent text-center font-bold outline-none', fmtKg(value).length >= 5 ? 'text-[22px]' : fmtKg(value).length === 4 ? 'text-[26px]' : big ? 'text-[34px]' : 'text-[28px]')}
+          />
+          {unit && <div className="-mt-1 text-[11px] text-mute">{unit}</div>}
+        </div>
+        <button onClick={inc} className="press flex h-12 w-10 shrink-0 items-center justify-center rounded-xl bg-bg/60 text-2xl text-ink" aria-label="больше">
+          +
+        </button>
+      </div>
+    </div>
+  )
+}
+
+export function Chips<T extends string | number>({
+  options,
+  value,
+  onChange,
+  render,
+  tone = 'lime',
+}: {
+  options: T[]
+  value: T | null
+  onChange: (v: T) => void
+  render?: (v: T) => ReactNode
+  tone?: 'lime' | 'rose'
+}) {
+  return (
+    <div className="flex gap-2">
+      {options.map((o) => (
+        <button
+          key={String(o)}
+          onClick={() => onChange(o)}
+          className={cx(
+            'press h-12 flex-1 rounded-xl text-[17px] font-semibold tabular',
+            value === o ? (tone === 'lime' ? 'bg-lime text-black' : 'bg-rose text-white') : 'bg-card2 text-ink',
+          )}
+        >
+          {render ? render(o) : String(o)}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+export function Sheet({ open, onClose, children, title }: { open: boolean; onClose: () => void; children: ReactNode; title?: string }) {
+  useEffect(() => {
+    if (!open) return
+    const prev = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => {
+      document.body.style.overflow = prev
+    }
+  }, [open])
+  if (!open) return null
+  return createPortal(
+    <div className="fixed inset-0 z-50 flex items-end justify-center">
+      <div className="fade absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} />
+      <div className="sheet safe-bottom relative max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-t-[28px] bg-card px-5 pt-3">
+        <div className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-line" />
+        {title && <h2 className="mb-4 text-[22px] font-bold">{title}</h2>}
+        {children}
+        <div className="h-5" />
+      </div>
+    </div>,
+    document.body,
+  )
+}
+
+export function Ring({ progress, size = 220, stroke = 12, children, color = 'var(--color-lime)' }: { progress: number; size?: number; stroke?: number; children?: ReactNode; color?: string }) {
+  const r = (size - stroke) / 2
+  const c = 2 * Math.PI * r
+  const p = Math.max(0, Math.min(1, progress))
+  return (
+    <div className="relative" style={{ width: size, height: size }}>
+      <svg width={size} height={size} className="-rotate-90">
+        <circle cx={size / 2} cy={size / 2} r={r} stroke="var(--color-line)" strokeWidth={stroke} fill="none" />
+        <circle
+          cx={size / 2}
+          cy={size / 2}
+          r={r}
+          stroke={color}
+          strokeWidth={stroke}
+          fill="none"
+          strokeLinecap="round"
+          strokeDasharray={c}
+          strokeDashoffset={c * (1 - p)}
+          style={{ transition: 'stroke-dashoffset 0.25s linear' }}
+        />
+      </svg>
+      <div className="absolute inset-0 flex flex-col items-center justify-center">{children}</div>
+    </div>
+  )
+}
+
+export function Pill({ children, tone = 'mute' }: { children: ReactNode; tone?: 'mute' | 'lime' | 'ember' | 'sky' | 'rose' }) {
+  const t = {
+    mute: 'bg-card2 text-mute',
+    lime: 'bg-lime/15 text-lime',
+    ember: 'bg-ember/15 text-ember',
+    sky: 'bg-sky/15 text-sky',
+    rose: 'bg-rose/15 text-rose',
+  }[tone]
+  return <span className={cx('inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[12px] font-semibold', t)}>{children}</span>
+}
+
+export function TrainerSays({ lines, compact }: { lines: string[]; compact?: boolean }) {
+  return (
+    <div className="flex gap-3">
+      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-lime text-[15px] font-black text-black">T</div>
+      <div className={cx('min-w-0 flex-1 rounded-2xl rounded-tl-md bg-card2 px-4 py-3', compact ? 'text-[15px]' : 'text-[16px]')}>
+        <div className="mb-0.5 text-[12px] font-semibold uppercase tracking-wider text-lime">Trainer</div>
+        {lines.map((l, i) => (
+          <p key={i} className="leading-snug [&+p]:mt-1.5">
+            {l}
+          </p>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+const ICONS: Record<string, string> = {
+  today: 'M12 3v2m0 14v2m9-9h-2M5 12H3m15.4-6.4-1.4 1.4M7 17l-1.4 1.4m12.8 0L17 17M7 7 5.6 5.6M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z',
+  plan: 'M8 3v3m8-3v3M4 9h16M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Zm3 8h2m4 0h2m-8 4h2m4 0h2',
+  progress: 'M4 19V5m0 14h16M8 15l3-4 3 2 5-7',
+  more: 'M5 12h.01M12 12h.01M19 12h.01',
+  back: 'm15 18-6-6 6-6',
+  check: 'm5 12 5 5 9-11',
+  play: 'M7 5v14l11-7L7 5Z',
+  swap: 'M7 7h11l-3-3m3 13H6l3 3',
+  skip: 'm6 5 7 7-7 7M17 5v14',
+  timer: 'M12 8v5l3 2M9 2h6M12 22a8 8 0 1 0 0-16 8 8 0 0 0 0 16Z',
+  flame: 'M12 22c4 0 7-3 7-7 0-4-3-6-4-9-1 2-2 3-4 3 0-2 0-4-2-6-1 4-4 7-4 12 0 4 3 7 7 7Z',
+  scale: 'M5 20h14a1 1 0 0 0 1-1V7a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v12a1 1 0 0 0 1 1Zm7-13v3m-3 0h6',
+  close: 'M6 6l12 12M18 6 6 18',
+  download: 'M12 4v11m0 0-4-4m4 4 4-4M5 20h14',
+  upload: 'M12 20V9m0 0-4 4m4-4 4 4M5 4h14',
+  info: 'M12 16v-5m0-3h.01M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20Z',
+  shield: 'M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6l-8-3Z',
+  leaf: 'M5 21c0-9 5-15 15-16-1 10-7 15-15 16Zm0 0 7-7',
+  dumbbell: 'M3 10v4m3-6v8m3-4h6m3-4v8m3-6v4',
+  plus: 'M12 5v14M5 12h14',
+  bolt: 'M13 2 4 14h7l-1 8 9-12h-7l1-8Z',
+}
+
+export function Icon({ name, size = 22, className }: { name: keyof typeof ICONS | string; size?: number; className?: string }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className={className}>
+      <path d={ICONS[name] ?? ''} />
+    </svg>
+  )
+}

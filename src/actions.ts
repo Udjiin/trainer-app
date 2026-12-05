@@ -1,0 +1,127 @@
+import { DELOAD_WEEKS, START_E1RM, type DayId } from './data/program'
+import { db, getMeta, setMeta } from './db'
+import { dayInfo, daysBetween, isoDate } from './engine/calendar'
+import { planWorkout, progressExercise, verdict, type PlannedWorkout } from './engine/coach'
+import type { Checkin, ExerciseState, SetLog, Workout } from './engine/types'
+
+export async function loadStates(): Promise<Record<string, ExerciseState>> {
+  const rows = await db.states.toArray()
+  return Object.fromEntries(rows.map((r) => [r.exerciseId, r]))
+}
+
+export function planFor(w: Workout, states: Record<string, ExerciseState | undefined>): PlannedWorkout {
+  return planWorkout(w.dayId, { week: w.week, isDeload: DELOAD_WEEKS.includes(w.week) && !w.test, isTest: w.test, benchBase: w.benchBase }, states, w.light)
+}
+
+/** Базовый 1ПМ жима для цикла. Цикл 1 — стартовая оценка. Дальше — результат теста, иначе лучший e1RM на момент старта цикла. */
+export async function cycleBase(cycle: number): Promise<number> {
+  if (cycle <= 1) return START_E1RM
+  const saved = await getMeta<number | null>(`cycleBase-${cycle}`, null)
+  if (saved) return saved
+  const best = (await db.states.get('bench'))?.bestE1rm ?? START_E1RM
+  const base = Math.max(START_E1RM, Math.round(best * 2) / 2)
+  await setMeta(`cycleBase-${cycle}`, base)
+  return base
+}
+
+const DEFAULT_CHECKIN: Checkin = { sleep: 8, feel: 7, pain: 0 }
+
+export async function startWorkout(date: string, dayId: DayId, checkin: Checkin = DEFAULT_CHECKIN, light = false): Promise<number> {
+  const active = await db.workouts.where('status').equals('active').first()
+  if (active?.id) return active.id
+  const info = dayInfo(date)
+  const cycle = Math.max(1, info.cycle)
+  const benchBase = cycle > 1 ? await cycleBase(cycle) : undefined
+  const id = await db.workouts.add({
+    date: isoDate(),
+    week: Math.max(1, info.week),
+    cycle,
+    benchBase,
+    dayId,
+    status: 'active',
+    light: light && !info.isDeload,
+    test: info.isTest && dayId === 'upperC',
+    checkin,
+    startedAt: Date.now(),
+    swaps: {},
+    skipped: [],
+  })
+  return id as number
+}
+
+export async function logSet(s: Omit<SetLog, 'id' | 'at'>) {
+  return db.sets.add({ ...s, at: Date.now() })
+}
+
+export async function deleteSet(id: number) {
+  await db.sets.delete(id)
+}
+
+export async function updateWorkout(id: number, patch: Partial<Workout>) {
+  await db.workouts.update(id, patch)
+}
+
+export async function cancelWorkout(id: number) {
+  await db.transaction('rw', db.workouts, db.sets, async () => {
+    await db.sets.where('workoutId').equals(id).delete()
+    await db.workouts.delete(id)
+  })
+}
+
+export async function finishWorkout(id: number, effort: number, notes: string) {
+  const w = await db.workouts.get(id)
+  if (!w) return
+  const states = await loadStates()
+  const plan = planFor(w, states)
+  const sets = await db.sets.where('workoutId').equals(id).toArray()
+  const decisions = plan.items
+    .filter((it) => !w.skipped.includes(it.exercise.id))
+    .map((it) =>
+      progressExercise(
+        it,
+        sets.filter((s) => s.exerciseId === it.exercise.id),
+        states[it.exercise.id],
+        { week: w.week, light: plan.light || w.test },
+      ),
+    )
+    .filter((d): d is NonNullable<typeof d> => d !== null)
+
+  const lines = verdict(decisions, sets, plan, effort)
+  await db.transaction('rw', db.workouts, db.states, db.events, async () => {
+    for (const d of decisions) {
+      await db.states.put(d.state)
+      await db.events.add({
+        date: w.date,
+        workoutId: id,
+        exerciseId: d.exerciseId,
+        action: d.action,
+        oldKg: d.oldKg,
+        newKg: d.newKg,
+        reason: d.reason,
+      })
+    }
+    await db.workouts.update(id, { status: 'done', finishedAt: Date.now(), effort, notes, verdict: lines })
+  })
+  if (w.test) {
+    // тест закрывает цикл: фиксируем базу следующего цикла и сбрасываем удержания
+    const bench = await db.states.get('bench')
+    const best = Math.max(START_E1RM, bench?.bestE1rm ?? 0)
+    await setMeta(`cycleBase-${w.cycle + 1}`, Math.round(best * 2) / 2)
+    if (bench) await db.states.put({ ...bench, holdKg: undefined, failStreak: 0 })
+  }
+}
+
+export async function daysSinceLastWorkout(): Promise<number | null> {
+  const last = await db.workouts.where('status').equals('done').reverse().sortBy('startedAt')
+  if (!last[0]) return null
+  return daysBetween(last[0].date, isoDate())
+}
+
+export async function saveBody(date: string, weightKg?: number, waistCm?: number) {
+  const prev = await db.body.get(date)
+  await db.body.put({ date, weightKg: weightKg ?? prev?.weightKg, waistCm: waistCm ?? prev?.waistCm })
+}
+
+export async function markBackup() {
+  await setMeta('lastBackup', new Date().toISOString())
+}

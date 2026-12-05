@@ -13,15 +13,8 @@ export const db = new Dexie('trainer') as Dexie & {
   body: EntityTable<BodyMetric, 'date'>
   events: EntityTable<CoachEvent, 'id'>
   meta: EntityTable<Meta, 'key'>
-  videos: EntityTable<Video, 'id'>
 }
 
-export interface Video {
-  id?: number
-  exerciseId: string
-  at: number
-  blob: Blob
-}
 
 db.version(1).stores({
   workouts: '++id, date, status, dayId, startedAt',
@@ -32,6 +25,8 @@ db.version(1).stores({
   meta: 'key',
 })
 db.version(2).stores({ videos: '++id, exerciseId, at' })
+// v3: съёмка видео убрана, таблица удаляется
+db.version(3).stores({ videos: null })
 
 export async function getMeta<T>(key: string, fallback: T): Promise<T> {
   const row = await db.meta.get(key)

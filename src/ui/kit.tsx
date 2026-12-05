@@ -1,5 +1,5 @@
 import { createPortal } from 'react-dom'
-import { useEffect, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode, type TouchEvent } from 'react'
 import { fmtKg } from '../engine/coach'
 
 export function cx(...c: (string | false | null | undefined)[]) {
@@ -145,23 +145,67 @@ export function Chips<T extends string | number>({
 }
 
 export function Sheet({ open, onClose, children, title }: { open: boolean; onClose: () => void; children: ReactNode; title?: string }) {
+  const [drag, setDrag] = useState(0)
+  const startY = useRef<number | null>(null)
+  const panel = useRef<HTMLDivElement>(null)
+
   useEffect(() => {
     if (!open) return
     const prev = document.body.style.overflow
     document.body.style.overflow = 'hidden'
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    window.addEventListener('keydown', onKey)
     return () => {
       document.body.style.overflow = prev
+      window.removeEventListener('keydown', onKey)
     }
+  }, [open, onClose])
+  useEffect(() => {
+    setDrag(0)
   }, [open])
   if (!open) return null
+
+  // свайп вниз закрывает: тянем за шапку, или за любое место, когда контент прокручен в начало
+  const onStart = (e: TouchEvent) => {
+    if ((panel.current?.scrollTop ?? 0) > 0) return
+    startY.current = e.touches[0].clientY
+  }
+  const onMove = (e: TouchEvent) => {
+    if (startY.current === null) return
+    const dy = e.touches[0].clientY - startY.current
+    setDrag(Math.max(0, dy))
+  }
+  const onEnd = () => {
+    if (startY.current === null) return
+    startY.current = null
+    if (drag > 90) onClose()
+    else setDrag(0)
+  }
+
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-end justify-center">
       <div className="fade absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} />
-      <div className="sheet safe-bottom relative max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-t-[28px] bg-card px-5 pt-3">
-        <div className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-line" />
-        {title && <h2 className="mb-4 text-[22px] font-bold">{title}</h2>}
+      <div className="sheet relative w-full max-w-lg">
+      <div
+        ref={panel}
+        onTouchStart={onStart}
+        onTouchMove={onMove}
+        onTouchEnd={onEnd}
+        style={{ transform: drag ? `translateY(${drag}px)` : undefined, transition: startY.current === null ? 'transform 0.2s ease' : 'none' }}
+        className="safe-bottom max-h-[88vh] w-full overflow-y-auto overscroll-contain rounded-t-[28px] bg-card px-5"
+      >
+        <div className="sticky top-0 z-10 -mx-5 mb-3 bg-card px-5 pb-2 pt-2.5">
+          <div className="mx-auto h-1.5 w-10 rounded-full bg-line" />
+          <div className="mt-2 flex items-start justify-between gap-3">
+            <h2 className="min-w-0 text-[21px] font-bold leading-tight">{title}</h2>
+            <button onClick={onClose} className="press -mr-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-card2 text-mute" aria-label="закрыть">
+              <Icon name="close" size={18} />
+            </button>
+          </div>
+        </div>
         {children}
         <div className="h-5" />
+      </div>
       </div>
     </div>,
     document.body,

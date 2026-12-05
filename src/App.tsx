@@ -17,6 +17,14 @@ const TABS = [
   { to: '/more', label: 'Ещё', icon: 'more' },
 ]
 
+function ScrollToTop() {
+  const { pathname } = useLocation()
+  useEffect(() => {
+    window.scrollTo(0, 0)
+  }, [pathname])
+  return null
+}
+
 function TabBar() {
   const { pathname } = useLocation()
   if (pathname.startsWith('/workout') || pathname.startsWith('/summary')) return null
@@ -46,6 +54,7 @@ export default function App() {
   }, [])
   return (
     <BrowserRouter>
+      <ScrollToTop />
       <div className="mx-auto min-h-full max-w-lg pb-28">
         <Routes>
           <Route path="/" element={<Today />} />

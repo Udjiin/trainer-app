@@ -46,6 +46,8 @@ export interface Prescription {
 export interface DayPlan {
   id: DayId
   title: string
+  /** короткая подпись для клеток календаря */
+  short: string
   subtitle: string
   focus: string
   items: Prescription[]
@@ -64,7 +66,7 @@ export const EXERCISES: Record<string, Exercise> = {
   bulgarian: { id: 'bulgarian', name: 'Болгарские выпады с гантелями', short: 'Болгарские выпады', group: 'single', progression: 'double', stepKg: 2, perSide: true, dumbbellPair: true },
   legCurl: { id: 'legCurl', name: 'Сгибание ног в тренажёре', short: 'Сгибание ног', group: 'hams', progression: 'double', stepKg: 5 },
   calfRaise: { id: 'calfRaise', name: 'Подъём на носки стоя', short: 'Икры', group: 'other', progression: 'double', stepKg: 5 },
-  pallof: { id: 'pallof', name: 'Паллоф-пресс на блоке', short: 'Паллоф-пресс', group: 'core', progression: 'double', stepKg: 2.5, perSide: true },
+  plank: { id: 'plank', name: 'Планка', group: 'core', progression: 'double', stepKg: 0, unit: 's', bodyweight: true },
 
   pauseBench: { id: 'pauseBench', name: 'Жим лёжа с паузой 1 с', short: 'Жим с паузой', group: 'hpress', progression: 'linear', stepKg: 2.5 },
   inclineDb: { id: 'inclineDb', name: 'Жим гантелей на наклонной (30°)', short: 'Наклонный жим гантелей', group: 'incline', progression: 'double', stepKg: 2, dumbbellPair: true },
@@ -73,12 +75,12 @@ export const EXERCISES: Record<string, Exercise> = {
   lateralRaise: { id: 'lateralRaise', name: 'Махи гантелями в стороны', short: 'Махи в стороны', group: 'other', progression: 'double', stepKg: 1, dumbbellPair: true },
   inclineCurl: { id: 'inclineCurl', name: 'Сгибания с гантелями на наклонной', short: 'Бицепс на наклонной', group: 'arms', progression: 'double', stepKg: 1, dumbbellPair: true },
 
-  trapBar: { id: 'trapBar', name: 'Тяга трэп-грифа', group: 'hinge', progression: 'linear', stepKg: 2.5 },
+  backExt: { id: 'backExt', name: 'Гиперэкстензия', group: 'hinge', progression: 'double', stepKg: 2.5, bodyweight: true },
   legPress: { id: 'legPress', name: 'Жим ногами', group: 'squat', progression: 'double', stepKg: 10 },
   hipThrust: { id: 'hipThrust', name: 'Ягодичный мост со штангой', short: 'Ягодичный мост', group: 'hinge', progression: 'double', stepKg: 5 },
   legExt: { id: 'legExt', name: 'Разгибание ног в тренажёре', short: 'Разгибание ног', group: 'other', progression: 'double', stepKg: 5 },
   hangingLeg: { id: 'hangingLeg', name: 'Подъём ног в висе', group: 'core', progression: 'double', stepKg: 0, bodyweight: true },
-  farmer: { id: 'farmer', name: 'Прогулка фермера', group: 'other', progression: 'double', stepKg: 2, unit: 'm', dumbbellPair: true },
+  cableCrunch: { id: 'cableCrunch', name: 'Скручивания на верхнем блоке', short: 'Скручивания на блоке', group: 'core', progression: 'double', stepKg: 5 },
 
   closeGrip: { id: 'closeGrip', name: 'Жим лёжа узким хватом', short: 'Узкий жим', group: 'hpress', progression: 'linear', stepKg: 2.5 },
   neutralPullup: { id: 'neutralPullup', name: 'Подтягивания нейтральным хватом', short: 'Подтягивания нейтр.', group: 'vpull', progression: 'pullup', stepKg: 2.5, bodyweight: true },
@@ -86,7 +88,6 @@ export const EXERCISES: Record<string, Exercise> = {
   oneArmRow: { id: 'oneArmRow', name: 'Тяга гантели одной рукой', short: 'Тяга гантели', group: 'hpull', progression: 'double', stepKg: 2, perSide: true },
   reverseFly: { id: 'reverseFly', name: 'Обратная разводка в тренажёре', short: 'Задняя дельта', group: 'reardelt', progression: 'double', stepKg: 2.5 },
   armsSuperset: { id: 'armsSuperset', name: 'Суперсет: сгибания штанги + французский жим', short: 'Суперсет на руки', group: 'arms', progression: 'double', stepKg: 2.5 },
-  bandPullApart: { id: 'bandPullApart', name: 'Разведение резинки перед собой', short: 'Разведение резинки', group: 'reardelt', progression: 'none', stepKg: 0, bodyweight: true },
 }
 
 const p = (
@@ -102,7 +103,8 @@ const p = (
 export const DAYS: Record<DayId, DayPlan> = {
   upperA: {
     id: 'upperA',
-    title: 'Верх A',
+    title: 'Грудь и спина',
+    short: 'Жим',
     subtitle: 'Тяжёлый жим',
     focus: 'тяжёлый жим лёжа, горизонтальная тяга',
     items: [
@@ -116,7 +118,8 @@ export const DAYS: Record<DayId, DayPlan> = {
   },
   lowerA: {
     id: 'lowerA',
-    title: 'Низ A',
+    title: 'Ноги',
+    short: 'Ноги',
     subtitle: 'Присед',
     focus: 'присед, ягодицы, кор',
     items: [
@@ -125,13 +128,14 @@ export const DAYS: Record<DayId, DayPlan> = {
       p('bulgarian', 3, 8, 12, 2, 90, 12),
       p('legCurl', 3, 10, 15, 1, 75),
       p('calfRaise', 3, 10, 15, 1, 60),
-      p('pallof', 3, 10, 12, null, 45),
+      p('plank', 3, 30, 60, null, 45, 0),
     ],
   },
   upperB: {
     id: 'upperB',
-    title: 'Верх B',
-    subtitle: 'Объёмный жим',
+    title: 'Грудь и плечи',
+    short: 'Жим',
+    subtitle: 'Жим с паузой',
     focus: 'жим с паузой, плечи, широчайшие',
     items: [
       p('pauseBench', 4, 6, 6, 2, 150, 52.5),
@@ -144,22 +148,24 @@ export const DAYS: Record<DayId, DayPlan> = {
   },
   lowerB: {
     id: 'lowerB',
-    title: 'Низ B',
-    subtitle: 'Тяга',
-    focus: 'тяга трэп-грифа, задняя поверхность, переноски',
+    title: 'Ноги и ягодицы',
+    short: 'Ноги',
+    subtitle: 'Ягодицы и спина',
+    focus: 'гиперэкстензия, ягодицы, задняя поверхность, пресс',
     items: [
-      p('trapBar', 3, 5, 5, 3, 180, 60),
+      p('backExt', 3, 10, 15, 2, 90, 0),
       p('legPress', 3, 10, 15, 2, 120),
       p('hipThrust', 3, 8, 12, 2, 90, 60),
       p('legExt', 2, 12, 15, 1, 60),
       p('hangingLeg', 3, 8, 15, 1, 60),
-      p('farmer', 3, 30, 40, null, 90, 24),
+      p('cableCrunch', 3, 12, 15, 1, 60),
     ],
   },
   upperC: {
     id: 'upperC',
-    title: 'Верх C',
-    subtitle: 'Руки и осанка',
+    title: 'Руки и осанка',
+    short: 'Руки',
+    subtitle: 'Узкий жим',
     focus: 'узкий жим, руки, задняя дельта',
     items: [
       p('closeGrip', 3, 8, 8, 2, 150, 50),
@@ -168,7 +174,6 @@ export const DAYS: Record<DayId, DayPlan> = {
       p('oneArmRow', 3, 10, 12, 2, 90, 30),
       p('reverseFly', 3, 15, 20, 1, 60),
       p('armsSuperset', 3, 10, 15, 1, 60),
-      p('bandPullApart', 2, 15, 20, null, 30),
     ],
   },
 }
@@ -186,7 +191,7 @@ export interface BenchWeek {
   block: string
 }
 
-/** Тяжёлый жим (Верх A) по неделям. */
+/** Тяжёлый жим (день «Грудь и спина») по неделям. */
 export const BENCH_TABLE: Record<number, BenchWeek> = {
   1: { sets: 4, reps: 5, kg: 62.5, rir: 3, block: 'Накопление' },
   2: { sets: 4, reps: 5, kg: 65, rir: 2, block: 'Накопление' },
@@ -236,7 +241,7 @@ export const SUBSTITUTES: Record<MovementGroup, string[]> = {
   hinge: ['Становая с плинтов', 'Румынская с гантелями', 'Гиперэкстензия с весом'],
   single: ['Выпады в ходьбе', 'Зашагивания на тумбу'],
   hams: ['Скандинавские сгибания', 'Румынская на одной ноге'],
-  reardelt: ['Разведение резинки', 'Тяга к лицу с резинкой'],
+  reardelt: ['Обратные махи гантелями в наклоне', 'Тяга каната к лицу'],
   core: ['Планка с весом', '«Колесо»', 'Мёртвый жук'],
   arms: ['Аналог на блоке', 'Аналог с гантелями'],
   other: ['Аналог в тренажёре', 'Аналог с гантелями'],
@@ -267,17 +272,6 @@ export const TECHNIQUE: { id: string; title: string; points: string[] }[] = [
       'Растяжение в задней поверхности бедра',
     ],
   },
-  {
-    id: 'trapBar',
-    title: 'Тяга трэп-грифа',
-    points: [
-      'Вдох и напряжение пресса до отрыва',
-      'Спина нейтральная',
-      'Плечи над грифом или чуть впереди',
-      'Толчок ногами в пол',
-      'Вверху таз и колени выпрямлены одновременно, без прогиба назад',
-    ],
-  },
 ]
 
 export const MOBILITY: string[] = [
@@ -292,7 +286,7 @@ export const MOBILITY: string[] = [
 ]
 
 export const WARMUP: Record<'upper' | 'lower', string[]> = {
-  upper: ['3 мин велотренажёр или гребля', 'Разведение резинки', '«Ангел» у стены', 'Вращения в грудном отделе', '2–4 разминочных подхода в первом упражнении'],
+  upper: ['3 мин велотренажёр или гребля', 'Махи руками и вращения плечами', '«Ангел» у стены', 'Вращения в грудном отделе', '2–4 разминочных подхода в первом упражнении'],
   lower: [
     '3 мин велотренажёр или гребля',
     'Глубокий присед с удержанием',

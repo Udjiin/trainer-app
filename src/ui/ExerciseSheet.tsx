@@ -1,9 +1,9 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { HOWTO, exImg } from '../data/howto'
 import { EXERCISES, TECHNIQUE } from '../data/program'
-import { db, type Video } from '../db'
+import { db } from '../db'
 import { shortDate } from '../engine/calendar'
 import { e1rm, fmtKg } from '../engine/coach'
 import { Icon, Sheet, cx } from './kit'
@@ -37,7 +37,9 @@ type Tab = 'how' | 'history'
 
 export function ExerciseSheet({ id, onClose, swapName }: { id: string | null; onClose: () => void; swapName?: string }) {
   const [tab, setTab] = useState<Tab>('how')
-  useEffect(() => setTab('how'), [id])
+  useEffect(() => {
+    setTab('how')
+  }, [id])
   const ex = id ? EXERCISES[id] : null
   const h = id ? HOWTO[id] : null
   const tech = id ? TECHNIQUE.find((t) => t.id === id) : undefined
@@ -79,7 +81,7 @@ export function ExerciseSheet({ id, onClose, swapName }: { id: string | null; on
               </div>
               {tech && (
                 <div className="rounded-2xl bg-card2 p-4">
-                  <div className="mb-2 text-[13px] font-semibold uppercase tracking-wider text-mute">Чек-лист по видео</div>
+                  <div className="mb-2 text-[13px] font-semibold uppercase tracking-wider text-mute">Проверь себя</div>
                   <ul className="space-y-1.5 text-[14px]">
                     {tech.points.map((p) => (
                       <li key={p} className="flex gap-2">
@@ -173,60 +175,6 @@ function History({ id }: { id: string }) {
           </div>
         </>
       )}
-      <Videos id={id} />
-    </div>
-  )
-}
-
-function Videos({ id }: { id: string }) {
-  const videos = useLiveQuery(() => db.videos.where('exerciseId').equals(id).reverse().sortBy('at'), [id]) ?? []
-  const input = useRef<HTMLInputElement>(null)
-  return (
-    <div>
-      <div className="mb-2 flex items-center justify-between">
-        <div className="text-[13px] font-semibold uppercase tracking-wider text-mute">Моя техника на видео</div>
-        <span className="text-[12px] text-mute">хранится на телефоне</span>
-      </div>
-      <button onClick={() => input.current?.click()} className="press flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-lime/15 text-[15px] font-semibold text-lime">
-        <Icon name="plus" size={18} /> Снять подход сбоку
-      </button>
-      <input
-        ref={input}
-        type="file"
-        accept="video/*"
-        capture="environment"
-        className="hidden"
-        onChange={async (e) => {
-          const f = e.target.files?.[0]
-          e.target.value = ''
-          if (!f) return
-          await db.videos.add({ exerciseId: id, at: Date.now(), blob: f })
-          const all = await db.videos.where('exerciseId').equals(id).sortBy('at')
-          for (const old of all.slice(0, Math.max(0, all.length - 5))) if (old.id) await db.videos.delete(old.id)
-        }}
-      />
-      <div className="mt-2 space-y-2">
-        {videos.map((v) => (
-          <VideoItem key={v.id} v={v} />
-        ))}
-      </div>
-      {videos.length > 0 && <p className="mt-2 text-[12px] text-mute">Храню последние 5. Сравни с чек-листом на вкладке «Как делать».</p>}
-    </div>
-  )
-}
-
-function VideoItem({ v }: { v: Video }) {
-  const url = useMemo(() => URL.createObjectURL(v.blob), [v.blob])
-  useEffect(() => () => URL.revokeObjectURL(url), [url])
-  return (
-    <div className="overflow-hidden rounded-2xl bg-card2">
-      <video src={url} controls playsInline preload="metadata" className="aspect-video w-full bg-black" />
-      <div className="flex items-center justify-between px-3 py-2 text-[13px] text-mute">
-        {new Date(v.at).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' })}
-        <button onClick={() => v.id && db.videos.delete(v.id)} className="press text-rose">
-          Удалить
-        </button>
-      </div>
     </div>
   )
 }

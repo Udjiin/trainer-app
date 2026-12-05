@@ -167,7 +167,7 @@ export function More() {
 
         <Card className="!p-0 divide-y divide-line overflow-hidden">
           <Row icon="timer" title="Напоминания в календарь" sub="Все тренировки цикла в Календарь iPhone" onClick={() => setPanel('calendar')} tone="text-sky" />
-          <Row icon="shield" title="Техника" sub="Чек-листы: присед, румынская, трэп-гриф" onClick={() => setPanel('technique')} tone="text-lime" />
+          <Row icon="shield" title="Техника" sub="Чек-листы: присед, румынская тяга" onClick={() => setPanel('technique')} tone="text-lime" />
           <Row icon="leaf" title="Питание" sub={`${NUTRITION.kcal} · белок ${NUTRITION.protein}`} onClick={() => setPanel('nutrition')} tone="text-ember" />
           <Row icon="flame" title="Мобильность" sub="Комплекс на дни отдыха" onClick={() => setPanel('mobility')} tone="text-rose" />
           <Row icon="info" title="Правила тренера" sub="Как Trainer меняет веса" onClick={() => setPanel('rules')} />
@@ -249,7 +249,6 @@ export function More() {
               </ul>
             </div>
           ))}
-          <p className="text-[13px] text-mute">Снимай рабочий подход сбоку раз в неделю и сверяй с чек-листом.</p>
         </div>
       </Sheet>
 

@@ -60,7 +60,7 @@ export function Progress() {
   const weeksSpan = lastBody && firstBody ? Math.max(1, (lastBody.t - firstBody.t) / (7 * 86_400_000)) : 1
   const rate = lastBody && firstBody && bodyData.length > 3 ? (lastBody.avg - firstBody.avg) / weeksSpan : null
 
-  const mainLifts = ['bench', 'pauseBench', 'closeGrip', 'squat', 'trapBar', 'rdl']
+  const mainLifts = ['bench', 'pauseBench', 'closeGrip', 'squat', 'rdl', 'hipThrust']
   const withData = new Set(sets.map((s) => s.exerciseId))
   const liftList = [...mainLifts, ...Object.keys(EXERCISES).filter((id) => !mainLifts.includes(id) && withData.has(id))]
 
@@ -114,7 +114,7 @@ export function Progress() {
               </LineChart>
             </ResponsiveContainer>
           </div>
-          {benchSeries.length === 0 && <div className="text-center text-[13px] text-mute">Точки появятся после первого Верха A</div>}
+          {benchSeries.length === 0 && <div className="text-center text-[13px] text-mute">Точки появятся после первой тренировки «Грудь и спина»</div>}
         </Card>
 
         <Card>
@@ -155,7 +155,7 @@ export function Progress() {
 
         <Card>
           <div className="mb-1 text-[13px] font-semibold uppercase tracking-wider text-mute">Упражнения</div>
-          <div className="mb-2 text-[13px] text-mute">Нажми — история, график и видео техники</div>
+          <div className="mb-2 text-[13px] text-mute">Нажми — техника, история и график</div>
           <div className="divide-y divide-line">
             {liftList.map((id) => {
               const st = states[id]

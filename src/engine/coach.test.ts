@@ -73,7 +73,9 @@ describe('planWorkout', () => {
   })
   it('стартовые веса берутся из программы', () => {
     const p = planWorkout('lowerB', dayInfo('2026-12-10'), {})
-    expect(p.items[0].kg).toBe(60)
+    expect(p.items[0].exercise.id).toBe('backExt')
+    expect(p.items[0].kg).toBe(0)
+    expect(p.items.find((i) => i.exercise.id === 'hipThrust')?.kg).toBe(60)
   })
 })
 

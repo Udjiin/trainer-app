@@ -244,7 +244,7 @@ export function progressExercise(
     }
     case 'linear': {
       if (hit) {
-        const big = (ex.id === 'squat' || ex.id === 'trapBar') && ctx.week <= 6
+        const big = ex.id === 'squat' && ctx.week <= 6
         const inc = big ? 5 : step
         return out('increase', work + inc, `Все подходы чисто. +${fmtKg(inc)} кг.`, { failStreak: 0 })
       }

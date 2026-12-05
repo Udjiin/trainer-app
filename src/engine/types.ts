@@ -27,6 +27,8 @@ export interface Workout {
   verdict?: string[]
   /** базовый 1ПМ жима в этом цикле (для цикла 2+) */
   benchBase?: number
+  /** порядок упражнений, если менялся на ходу */
+  order?: string[]
 }
 
 export interface SetLog {

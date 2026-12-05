@@ -44,11 +44,7 @@ export function Plan() {
     <div className="rise">
       <Header sub={`Цикл ${cycle} · цель жима ${fmtKg(cycleGoal(base))} кг`} title="План" />
       <div className="space-y-3 px-5">
-        <div className="flex gap-4 text-[13px] text-mute">
-          <span><b className="text-lime">A B C</b> — верх</span>
-          <span><b className="text-sky">A B</b> — низ</span>
-          <span><b className="text-ink">·</b> — отдых</span>
-        </div>
+        <div className="text-[13px] text-mute">Нажми на день, чтобы увидеть упражнения</div>
         {Array.from({ length: CYCLE_WEEKS }, (_, i) => i + 1).map((week) => {
           const dates = weekDates(week, cycle)
           const b = benchRow(week, base)
@@ -93,7 +89,7 @@ export function Plan() {
                       )}
                     >
                       <span className={cx('text-[10px] font-semibold uppercase', done ? 'text-black/60' : 'text-mute')}>{weekdayShort(d)}</span>
-                      <span className={cx('text-[15px] font-bold', !rest && !done && (di.slot.startsWith('upper') ? 'text-lime' : 'text-sky'))}>{rest ? '·' : DAYS[di.slot as DayId].title.slice(-1)}</span>
+                      <span className={cx('mt-0.5 text-[12px] font-semibold', rest ? 'text-mute/60' : done ? '' : 'text-ink')}>{rest ? 'отдых' : DAYS[di.slot as DayId].short}</span>
                     </button>
                   )
                 })}
@@ -109,11 +105,11 @@ export function Plan() {
         })}
       </div>
 
-      <Sheet open={open !== null} onClose={() => setOpen(null)} title={selPlan ? `${selPlan.title} · ${selPlan.subtitle}` : 'Отдых'}>
+      <Sheet open={open !== null} onClose={() => setOpen(null)} title={selPlan ? selPlan.title : 'Отдых'}>
         {sel && (
           <div className="pb-4">
             <div className="mb-3 text-[14px] text-mute">
-              {weekdayShort(sel.date)}, {humanDate(sel.date)} · неделя {sel.week || 1}
+              {selPlan && `${selPlan.subtitle} · `}{weekdayShort(sel.date)}, {humanDate(sel.date)} · неделя {sel.week || 1}
               {sel.isDeload && ' · разгрузка'}
             </div>
             {selPlan ? (

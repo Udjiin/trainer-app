@@ -1,5 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { hardRefresh } from '../pwa'
 import { getSyncKey, getSyncStatus, onSyncStatus, setSyncKey, syncNow } from '../sync'
 import { CYCLE_WEEKS, DAYS, MOBILITY, NUTRITION, TECHNIQUE, WEEK_SLOTS, type DayId } from '../data/program'
 import { markBackup } from '../actions'
@@ -199,6 +200,9 @@ export function More() {
             </div>
           )}
         </Card>
+        <button onClick={() => void hardRefresh()} className="press w-full py-2 text-center text-[14px] font-semibold text-sky">
+          Обновить приложение до последней версии
+        </button>
         <div className="pb-2 text-center text-[12px] text-mute">Trainer · версия 3 · сборка {__BUILD__}</div>
       </div>
 

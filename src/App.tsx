@@ -55,7 +55,7 @@ export default function App() {
   return (
     <BrowserRouter>
       <ScrollToTop />
-      <div className="mx-auto min-h-full max-w-lg pb-28">
+      <div className="mx-auto min-h-dvh max-w-lg pb-28">
         <Routes>
           <Route path="/" element={<Today />} />
           <Route path="/plan" element={<Plan />} />

@@ -1,4 +1,4 @@
-// Программа v1: 12 недель, 5 тренировок в неделю. Источник: документ «Персональный тренер: программа v1».
+// Программа v1 (сплит «верх/низ»: каждая мышца 2 раза в неделю): 12 недель, 5 тренировок в неделю. Источник: документ «Персональный тренер: программа v1».
 
 export type Progression = 'bench_heavy' | 'linear' | 'double' | 'pullup' | 'none'
 export type DayId = 'upperA' | 'lowerA' | 'upperB' | 'lowerB' | 'upperC'
@@ -103,9 +103,9 @@ const p = (
 export const DAYS: Record<DayId, DayPlan> = {
   upperA: {
     id: 'upperA',
-    title: 'Грудь и спина',
-    short: 'Жим',
-    subtitle: 'Тяжёлый жим',
+    title: 'Верх: тяжёлый жим',
+    short: 'Верх',
+    subtitle: 'Грудь, спина, плечи, трицепс',
     focus: 'тяжёлый жим лёжа, горизонтальная тяга',
     items: [
       p('bench', 4, 5, 5, 2, 180, 62.5),
@@ -118,9 +118,9 @@ export const DAYS: Record<DayId, DayPlan> = {
   },
   lowerA: {
     id: 'lowerA',
-    title: 'Ноги',
+    title: 'Ноги: присед',
     short: 'Ноги',
-    subtitle: 'Присед',
+    subtitle: 'Квадрицепс, ягодицы, задняя поверхность, пресс',
     focus: 'присед, ягодицы, кор',
     items: [
       p('squat', 3, 8, 8, 3, 180, 40),
@@ -133,9 +133,9 @@ export const DAYS: Record<DayId, DayPlan> = {
   },
   upperB: {
     id: 'upperB',
-    title: 'Грудь и плечи',
-    short: 'Жим',
-    subtitle: 'Жим с паузой',
+    title: 'Верх: объём',
+    short: 'Верх',
+    subtitle: 'Грудь, спина, средняя дельта, бицепс',
     focus: 'жим с паузой, плечи, широчайшие',
     items: [
       p('pauseBench', 4, 6, 6, 2, 150, 52.5),
@@ -148,9 +148,9 @@ export const DAYS: Record<DayId, DayPlan> = {
   },
   lowerB: {
     id: 'lowerB',
-    title: 'Ноги и ягодицы',
+    title: 'Ноги: ягодицы',
     short: 'Ноги',
-    subtitle: 'Ягодицы и спина',
+    subtitle: 'Ягодицы, задняя поверхность, квадрицепс, пресс',
     focus: 'гиперэкстензия, ягодицы, задняя поверхность, пресс',
     items: [
       p('backExt', 3, 10, 15, 2, 90, 0),
@@ -163,15 +163,15 @@ export const DAYS: Record<DayId, DayPlan> = {
   },
   upperC: {
     id: 'upperC',
-    title: 'Руки и осанка',
-    short: 'Руки',
-    subtitle: 'Узкий жим',
-    focus: 'узкий жим, руки, задняя дельта',
+    title: 'Верх: руки и осанка',
+    short: 'Верх',
+    subtitle: 'Трицепс, бицепс, спина, плечи',
+    focus: 'узкий жим, руки, средняя и задняя дельта',
     items: [
       p('closeGrip', 3, 8, 8, 2, 150, 50),
       p('neutralPullup', 3, 5, 8, 2, 120),
-      p('dips', 3, 8, 12, 2, 90),
       p('oneArmRow', 3, 10, 12, 2, 90, 30),
+      p('lateralRaise', 3, 12, 20, 1, 60),
       p('reverseFly', 3, 15, 20, 1, 60),
       p('armsSuperset', 3, 10, 15, 1, 60),
     ],
@@ -191,7 +191,7 @@ export interface BenchWeek {
   block: string
 }
 
-/** Тяжёлый жим (день «Грудь и спина») по неделям. */
+/** Тяжёлый жим (день «Верх: тяжёлый жим») по неделям. */
 export const BENCH_TABLE: Record<number, BenchWeek> = {
   1: { sets: 4, reps: 5, kg: 62.5, rir: 3, block: 'Накопление' },
   2: { sets: 4, reps: 5, kg: 65, rir: 2, block: 'Накопление' },

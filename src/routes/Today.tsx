@@ -39,23 +39,29 @@ export function Today() {
     ? []
     : dates.filter((iso) => iso < today && !dayInfo(iso).slot.startsWith('rest') && !isDone(iso))
 
-  const isTraining = !target.slot.startsWith('rest')
-  const todayDone = isTraining && isDone(target.date)
-  const base = useCycleBase(Math.max(1, target.cycle))
-  const plan = isTraining ? planWorkout(target.slot as DayId, { ...target, benchBase: base }, states) : null
+  // выбранный в полоске недели день (по умолчанию — сегодня)
+  const [selIso, setSelIso] = useState<string | null>(null)
+  const sel = selIso && dates.includes(selIso) ? dayInfo(selIso) : target
+  const isSelToday = sel.date === target.date
+  const isFuture = sel.date > (beforeStart ? START_DATE : today)
+
+  const isTraining = !sel.slot.startsWith('rest')
+  const todayDone = isTraining && isDone(sel.date)
+  const base = useCycleBase(Math.max(1, sel.cycle))
+  const plan = isTraining ? planWorkout(sel.slot as DayId, { ...sel, benchBase: base }, states) : null
   const block = benchRow(target.week || 1, base)
   const newCycle = target.cycle > 1 && target.week === 1
   const bench = states.bench?.bestE1rm ?? 77
   const doneThisWeek = dates.filter(isDone).length
 
   const trainerLines: string[] = beforeStart
-    ? ['Старт завтра: грудь и спина. Жим 62,5 кг, 4 подхода по 5 раз.', 'Сегодня: еда, вода, сон 8 часов. Креатин 5 г.']
+    ? ['Старт завтра: верх тела, тяжёлый жим. Жим 62,5 кг, 4 подхода по 5 раз.', 'Сегодня: еда, вода, сон 8 часов. Креатин 5 г.']
     : active
       ? ['Тренировка не закончена. Возвращайся и добивай.']
-      : todayDone
+      : !target.slot.startsWith('rest') && isDone(target.date)
         ? ['Сегодня отработал. Теперь белок и сон.']
-        : isTraining
-          ? [newCycle ? `Цикл ${target.cycle}. База жима ${fmtKg(base)} кг, цель цикла ${fmtKg(cycleGoal(base))}. Веса пересчитаны.` : `${plan!.title}. ${plan!.light ? 'Разгрузка — работай легко и чисто.' : 'Без отговорок.'}`, missed.length ? `Пропущено на этой неделе: ${missed.length}. Компенсируем.` : 'Неделя идёт по плану.']
+        : !target.slot.startsWith('rest')
+          ? [newCycle ? `Цикл ${target.cycle}. База жима ${fmtKg(base)} кг, цель цикла ${fmtKg(cycleGoal(base))}. Веса пересчитаны.` : `${DAYS[target.slot as DayId].title}. ${target.isDeload ? 'Разгрузка — работай легко и чисто.' : 'Без отговорок.'}`, missed.length ? `Пропущено на этой неделе: ${missed.length}. Компенсируем.` : 'Неделя идёт по плану.']
           : [target.slot === 'restPadel' ? 'Отдых или падел. Мобильность 15 минут — обязательно.' : 'День восстановления. 15 минут мобильности, белок 150+ г.']
 
   return (
@@ -83,12 +89,15 @@ export function Today() {
             const isToday = iso === today
             const ok = isDone(iso)
             const miss = !rest && !ok && iso < today
+            const picked = iso === sel.date
             return (
-              <div
+              <button
                 key={iso}
+                onClick={() => setSelIso(iso)}
                 className={cx(
-                  'flex flex-1 flex-col items-center gap-1 rounded-2xl py-2',
+                  'press flex flex-1 flex-col items-center gap-1 rounded-2xl py-2 ring-2 transition',
                   isToday ? 'bg-lime text-black' : 'bg-card',
+                  picked && !isToday ? 'ring-ink' : picked ? 'ring-lime/40 ring-offset-2 ring-offset-bg' : 'ring-transparent',
                 )}
               >
                 <span className={cx('text-[11px] font-semibold uppercase', isToday ? 'text-black/70' : 'text-mute')}>{weekdayShort(iso)}</span>
@@ -99,7 +108,7 @@ export function Today() {
                     ok ? (isToday ? 'bg-black' : 'bg-lime') : miss ? 'bg-rose' : rest ? 'bg-transparent' : isToday ? 'bg-black/40' : 'bg-line',
                   )}
                 />
-              </div>
+              </button>
             )
           })}
         </div>
@@ -128,7 +137,7 @@ export function Today() {
             <div className="flex items-start justify-between">
               <div>
                 <div className="text-[13px] font-semibold uppercase tracking-wider text-lime">
-                  {beforeStart ? `Вс, ${humanDate(START_DATE)}` : plan.light ? 'Разгрузка' : 'Тренировка дня'}
+                  {beforeStart ? `Вс, ${humanDate(START_DATE)}` : !isSelToday ? `${WEEKDAY_FULL[new Date(sel.date + 'T12:00').getDay()]}, ${humanDate(sel.date)}${plan.light ? ' · разгрузка' : ''}` : plan.light ? 'Разгрузка' : 'Тренировка дня'}
                 </div>
                 <div className="mt-1 text-[30px] font-bold leading-none">{plan.title}</div>
                 <div className="mt-1 text-[16px] text-mute">{plan.subtitle}</div>
@@ -161,9 +170,13 @@ export function Today() {
               <div className="mt-4 flex items-center justify-center gap-2 rounded-2xl bg-lime/15 py-4 font-semibold text-lime">
                 <Icon name="check" /> Сделано
               </div>
+            ) : isFuture ? (
+              <div className="mt-4 rounded-2xl bg-black/25 py-4 text-center text-[15px] text-mute">
+                Запланировано на {humanDate(sel.date)}
+              </div>
             ) : (
-              <Button className="glow mt-4 w-full" onClick={() => start(target.date, target.slot as DayId)}>
-                <Icon name="play" size={18} /> {beforeStart ? 'Начать сейчас' : 'Начать тренировку'}
+              <Button className="glow mt-4 w-full" onClick={() => start(sel.date, sel.slot as DayId)}>
+                <Icon name="play" size={18} /> {beforeStart ? 'Начать сейчас' : isSelToday ? 'Начать тренировку' : 'Сделать сегодня'}
               </Button>
             )}
             <details className="mt-3 text-[14px] text-mute">
@@ -180,7 +193,7 @@ export function Today() {
         {!isTraining && !beforeStart && (
           <Card>
             <div className="flex items-center gap-2 text-[13px] font-semibold uppercase tracking-wider text-sky">
-              <Icon name="leaf" size={16} /> {target.slot === 'restPadel' ? 'Отдых / падел' : 'Отдых'}
+              <Icon name="leaf" size={16} /> {!isSelToday && `${weekdayShort(sel.date)}, ${humanDate(sel.date)} · `}{sel.slot === 'restPadel' ? 'Отдых / падел' : 'Отдых'}
             </div>
             <div className="mt-1 text-[22px] font-bold">Мобильность и осанка</div>
             <div className="text-[14px] text-mute">15–20 минут дома</div>

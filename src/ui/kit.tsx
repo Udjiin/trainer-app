@@ -144,22 +144,34 @@ export function Chips<T extends string | number>({
   )
 }
 
+// Счётчик открытых попапов: прокрутка страницы блокируется, пока открыт хоть один, и всегда возвращается после закрытия последнего
+let locks = 0
+function lockScroll() {
+  locks++
+  document.documentElement.style.overflow = 'hidden'
+}
+function unlockScroll() {
+  locks = Math.max(0, locks - 1)
+  if (locks === 0) document.documentElement.style.overflow = ''
+}
+
 export function Sheet({ open, onClose, children, title }: { open: boolean; onClose: () => void; children: ReactNode; title?: string }) {
   const [drag, setDrag] = useState(0)
   const startY = useRef<number | null>(null)
   const panel = useRef<HTMLDivElement>(null)
 
+  const closeRef = useRef(onClose)
+  closeRef.current = onClose
   useEffect(() => {
     if (!open) return
-    const prev = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    lockScroll()
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && closeRef.current()
     window.addEventListener('keydown', onKey)
     return () => {
-      document.body.style.overflow = prev
+      unlockScroll()
       window.removeEventListener('keydown', onKey)
     }
-  }, [open, onClose])
+  }, [open])
   useEffect(() => {
     setDrag(0)
   }, [open])

@@ -16,10 +16,8 @@
 }
 
 @layer base {
-html,
-body,
-#root {
-  height: 100%;
+html {
+  background: var(--color-bg);
 }
 
 body {
@@ -29,8 +27,6 @@ body {
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
-  overscroll-behavior-y: none;
-  touch-action: manipulation;
 }
 
 input,
@@ -41,6 +37,7 @@ textarea {
 }
 
 button {
+  touch-action: manipulation;
   -webkit-user-select: none;
   user-select: none;
 }

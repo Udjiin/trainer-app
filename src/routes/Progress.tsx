@@ -114,7 +114,7 @@ export function Progress() {
               </LineChart>
             </ResponsiveContainer>
           </div>
-          {benchSeries.length === 0 && <div className="text-center text-[13px] text-mute">Точки появятся после первой тренировки «Грудь и спина»</div>}
+          {benchSeries.length === 0 && <div className="text-center text-[13px] text-mute">Точки появятся после первой тренировки «Верх: тяжёлый жим»</div>}
         </Card>
 
         <Card>

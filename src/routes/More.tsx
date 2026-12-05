@@ -199,7 +199,7 @@ export function More() {
             </div>
           )}
         </Card>
-        <div className="pb-2 text-center text-[12px] text-mute">Trainer · программа v1 · 12 недель</div>
+        <div className="pb-2 text-center text-[12px] text-mute">Trainer · версия 3 · сборка {__BUILD__}</div>
       </div>
 
       <Sheet open={panel === 'install'} onClose={() => setPanel(null)} title="Установка на iPhone">

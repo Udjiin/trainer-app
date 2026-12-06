@@ -1,7 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { BENCH_GOAL, COOLDOWN, DAYS, MOBILITY, PHASE_NAME, START_DATE, WARMUP, cycleGoal, weekPhase, type DayId } from '../data/program'
+import { BENCH_GOAL, COOLDOWN, DAYS, MOBILITY, NUTRITION, PHASE_NAME, START_DATE, WARMUP, cycleGoal, weekPhase, type DayId } from '../data/program'
 import { db } from '../db'
 import { dayInfo, humanDate, isoDate, weekDates, weekdayShort } from '../engine/calendar'
 import { fmtKg, planWorkout } from '../engine/coach'
@@ -10,6 +10,7 @@ import { ExerciseSheet, ExerciseThumb } from '../ui/ExerciseSheet'
 import { setsText, weightText } from '../ui/format'
 import { Button, Card, Icon, Pill, TrainerSays, cx } from '../ui/kit'
 import { BodySheet } from '../ui/BodySheet'
+import { NutritionSheet } from '../ui/NutritionSheet'
 import { useStart } from '../ui/useStart'
 
 const WEEKDAY_FULL = ['Воскресенье', 'Понедельник', 'Вторник', 'Среда', 'Четверг', 'Пятница', 'Суббота']
@@ -26,6 +27,7 @@ export function Today() {
   const start = useStart()
   const [bodyOpen, setBodyOpen] = useState(false)
   const [exOpen, setExOpen] = useState<string | null>(null)
+  const [foodOpen, setFoodOpen] = useState(false)
   const lastBody = useLiveQuery(() => db.body.orderBy('date').reverse().first())
 
   const done = useMemo(() => new Set(workouts.filter((w) => w.status === 'done').map((w) => `${w.cycle}-${w.week}-${w.dayId}`)), [workouts])
@@ -232,6 +234,19 @@ export function Today() {
           </Card>
         )}
 
+        <Card onClick={() => setFoodOpen(true)}>
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <div className="flex items-center gap-1.5 text-[13px] text-mute">
+                <Icon name="leaf" size={16} /> Питание на день
+              </div>
+              <div className="mt-1 text-[19px] font-bold">{NUTRITION.kcal}</div>
+              <div className="text-[13px] text-mute">белок {NUTRITION.protein} · меню и замены</div>
+            </div>
+            <span className="text-[24px] text-mute">›</span>
+          </div>
+        </Card>
+
         <div className="grid grid-cols-2 gap-3">
           <Card onClick={() => setBodyOpen(true)}>
             <div className="flex items-center gap-1.5 text-[13px] text-mute">
@@ -263,6 +278,7 @@ export function Today() {
           </div>
         )}
       </div>
+      <NutritionSheet open={foodOpen} onClose={() => setFoodOpen(false)} />
       <BodySheet open={bodyOpen} onClose={() => setBodyOpen(false)} />
       <ExerciseSheet id={exOpen} onClose={() => setExOpen(null)} />
     </div>

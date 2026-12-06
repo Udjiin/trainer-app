@@ -2,7 +2,8 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { hardRefresh } from '../pwa'
 import { getSyncKey, getSyncStatus, onSyncStatus, setSyncKey, syncNow } from '../sync'
-import { CYCLE_WEEKS, DAYS, MEALS, MOBILITY, NUTRITION, NUTRITION_RULES, TECHNIQUE, WEEK_SLOTS, type DayId } from '../data/program'
+import { NutritionSheet } from '../ui/NutritionSheet'
+import { CYCLE_WEEKS, DAYS, MOBILITY, NUTRITION, TECHNIQUE, WEEK_SLOTS, type DayId } from '../data/program'
 import { markBackup } from '../actions'
 import { db, exportAll, importAll, wipeAll } from '../db'
 import { addDays, humanDate, isoDate, weekDates } from '../engine/calendar'
@@ -129,6 +130,14 @@ export function More() {
           </Card>
         )}
 
+        <Card className="!p-0 divide-y divide-line overflow-hidden">
+          <Row icon="timer" title="Напоминания в календарь" sub="Все тренировки цикла в Календарь iPhone" onClick={() => setPanel('calendar')} tone="text-sky" />
+          <Row icon="shield" title="Техника" sub="Чек-листы: присед, румынская тяга" onClick={() => setPanel('technique')} tone="text-lime" />
+          <Row icon="leaf" title="Питание" sub={`${NUTRITION.kcal} · белок ${NUTRITION.protein}`} onClick={() => setPanel('nutrition')} tone="text-ember" />
+          <Row icon="flame" title="Мобильность" sub="Комплекс на дни отдыха" onClick={() => setPanel('mobility')} tone="text-rose" />
+          <Row icon="info" title="Правила тренера" sub="Как Trainer меняет веса" onClick={() => setPanel('rules')} />
+        </Card>
+
         <SyncCard />
 
         <Card className="!p-0 overflow-hidden">
@@ -166,13 +175,6 @@ export function More() {
           </div>
         </Card>
 
-        <Card className="!p-0 divide-y divide-line overflow-hidden">
-          <Row icon="timer" title="Напоминания в календарь" sub="Все тренировки цикла в Календарь iPhone" onClick={() => setPanel('calendar')} tone="text-sky" />
-          <Row icon="shield" title="Техника" sub="Чек-листы: присед, румынская тяга" onClick={() => setPanel('technique')} tone="text-lime" />
-          <Row icon="leaf" title="Питание" sub={`${NUTRITION.kcal} · белок ${NUTRITION.protein}`} onClick={() => setPanel('nutrition')} tone="text-ember" />
-          <Row icon="flame" title="Мобильность" sub="Комплекс на дни отдыха" onClick={() => setPanel('mobility')} tone="text-rose" />
-          <Row icon="info" title="Правила тренера" sub="Как Trainer меняет веса" onClick={() => setPanel('rules')} />
-        </Card>
 
         <Card>
           {!confirmWipe ? (
@@ -256,54 +258,7 @@ export function More() {
         </div>
       </Sheet>
 
-      <Sheet open={panel === 'nutrition'} onClose={() => setPanel(null)} title="Питание">
-        <div className="grid grid-cols-3 gap-2">
-          {[
-            ['Калории', NUTRITION.kcal],
-            ['Белок', NUTRITION.protein],
-            ['Прибавка', NUTRITION.gainPerWeek],
-          ].map(([k, v]) => (
-            <div key={k} className="rounded-2xl bg-card2 p-3">
-              <div className="text-[12px] text-mute">{k}</div>
-              <div className="mt-0.5 text-[14px] font-bold leading-snug">{v}</div>
-            </div>
-          ))}
-        </div>
-        <div className="mt-4 space-y-2.5">
-          {MEALS.map((meal) => (
-            <div key={meal.title} className="rounded-2xl bg-card2 p-3.5">
-              <div className="flex items-baseline justify-between gap-2">
-                <div className="font-semibold text-lime">
-                  {meal.title}
-                  {meal.when && <span className="ml-1.5 text-[13px] font-normal text-mute">{meal.when}</span>}
-                </div>
-                <div className="shrink-0 text-[12px] text-mute tabular">
-                  {meal.main.kcal} ккал · {meal.main.protein} г белка
-                </div>
-              </div>
-              <div className="mt-1 text-[15px] leading-snug">{meal.main.text}</div>
-              <details className="mt-2">
-                <summary className="cursor-pointer list-none text-[13px] font-semibold text-sky">Чем заменить ▾</summary>
-                <ul className="mt-2 space-y-2">
-                  {meal.alts.map((a) => (
-                    <li key={a.text} className="text-[14px] leading-snug">
-                      {a.text}
-                      <span className="ml-1 text-[12px] text-mute tabular">
-                        · {a.kcal} ккал · {a.protein} г
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              </details>
-            </div>
-          ))}
-        </div>
-        <ul className="mt-4 space-y-2 text-[15px]">
-          {NUTRITION_RULES.map((r) => (
-            <li key={r}>• {r}</li>
-          ))}
-        </ul>
-      </Sheet>
+      <NutritionSheet open={panel === 'nutrition'} onClose={() => setPanel(null)} />
 
       <Sheet open={panel === 'mobility'} onClose={() => setPanel(null)} title="Мобильность">
         <ul className="space-y-2 text-[15px]">

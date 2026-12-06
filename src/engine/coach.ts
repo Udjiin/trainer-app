@@ -1,8 +1,11 @@
 import {
-  benchRow,
+  BENCH_START,
   DAYS,
   EXERCISES,
   WEEK_RIR,
+  weekPhase,
+  warmupSets,
+  type Phase,
   type DayId,
   type Exercise,
   type Prescription,
@@ -62,22 +65,25 @@ export interface PlannedWorkout {
   items: PlannedItem[]
 }
 
-function itemRir(pr: Prescription, week: number, light: boolean): number | null {
+function itemRir(pr: Prescription, week: number, phase: Phase): number | null {
   if (pr.rir === null) return null
-  if (light) return 4
-  if (pr.rir >= 2) return WEEK_RIR[week] ?? pr.rir
-  return pr.rir
+  if (phase === 'deload') return 4
+  const base = WEEK_RIR[week] ?? 2
+  // изоляция (в программе запас 1) — на повтор ближе к пределу
+  return pr.rir <= 1 ? Math.max(0, base - 1) : base
 }
 
 export function planWorkout(
   dayId: DayId,
-  info: Pick<DayInfo, 'week' | 'isDeload' | 'isTest'> & { benchBase?: number },
+  info: Pick<DayInfo, 'week' | 'isDeload' | 'isTest'> & { cycle?: number; benchBase?: number },
   states: Record<string, ExerciseState | undefined>,
   forceLight = false,
 ): PlannedWorkout {
   const day = DAYS[dayId]
   const week = Math.max(1, info.week)
-  const light = info.isDeload || forceLight
+  const cycle = Math.max(1, info.cycle ?? 1)
+  const phase: Phase = info.isDeload ? 'deload' : weekPhase(week, cycle) === 'deload' ? 'accum' : weekPhase(week, cycle)
+  const light = phase === 'deload' || forceLight
 
   if (info.isTest && dayId === 'upperC') {
     const best = states.bench?.bestE1rm ?? 77
@@ -109,29 +115,32 @@ export function planWorkout(
     let sets = pr.sets
     let repsMin = pr.repsMin
     let repsMax = pr.repsMax
-    let rir = itemRir(pr, week, light)
+    const rir = itemRir(pr, week, phase)
     let kg: number | null = st?.weight ?? pr.startKg
-    let note: string | undefined
+    const notes: string[] = []
 
     if (ex.progression === 'bench_heavy') {
-      const row = benchRow(week, info.benchBase)
-      sets = row.sets
-      repsMin = repsMax = row.reps
-      rir = row.rir
-      kg = row.kg
-      if (!info.isDeload && st?.holdKg && st.holdKg < row.kg) {
-        kg = st.holdKg
-        note = 'Вес удержан после недобора'
+      const row = cycle === 1 ? BENCH_START[week] : undefined
+      if (row) {
+        ;({ sets, repsMin, repsMax, kg } = row)
+      } else if (st?.weight == null && info.benchBase) {
+        kg = roundDown(info.benchBase * 0.78, 2.5)
       }
-      if (info.isDeload || !forceLight) return { exercise: ex, sets, repsMin, repsMax, rir, restSec: pr.restSec, kg, note }
     }
 
-    if (light) {
+    if (phase === 'runin') sets = ex.main ? 3 : 2
+    if (phase === 'peak' && rir !== null) notes.push('Последний подход — до предела, но с чистой техникой')
+    if (phase === 'deload') {
+      sets = ex.progression === 'bench_heavy' ? 2 : Math.max(1, Math.ceil(sets / 2))
+      notes.push('Разгрузка: вдвое меньше подходов, вес тот же')
+    } else if (forceLight) {
       sets = Math.max(2, Math.round(sets * 0.55))
       if (kg !== null) kg = roundDown(kg * 0.875, weightStep(ex))
-      note = note ?? 'Разгрузка: меньше подходов, вес −12%'
+      notes.push('Лёгкий вариант: меньше подходов, вес −12%')
     }
-    return { exercise: ex, sets, repsMin, repsMax, rir, restSec: pr.restSec, kg, note }
+    const wu = warmupSets(kg, !!ex.main)
+    if (wu) notes.unshift(wu)
+    return { exercise: ex, sets, repsMin, repsMax, rir, restSec: pr.restSec, kg, note: notes.join('. ') || undefined }
   })
 
   return { dayId, title: day.title, subtitle: day.subtitle, week, light, test: false, items }
@@ -233,34 +242,21 @@ export function progressExercise(
   if (painStop) return out('keep', roundDown(work * 0.8, step), 'Была боль 4+. Следующий раз −20%, смотрим на ощущения.', { failStreak: 0 })
 
   switch (ex.progression) {
-    case 'bench_heavy': {
-      if (hit) return out('increase', work, 'Все подходы в цель. Дальше по таблице блока.', { holdKg: null, failStreak: 0 })
-      const fs = base.failStreak + 1
-      if (fs >= 2) {
-        const kg = roundDown(work * 0.95, 2.5)
-        return out('decrease', kg, 'Второй недобор подряд. −5% и снова вверх.', { holdKg: kg, failStreak: 0 })
-      }
-      return out('keep', work, 'Недобор. Вес остаётся до чистого выполнения.', { holdKg: work, failStreak: fs })
-    }
-    case 'linear': {
-      if (hit) {
-        const big = ex.id === 'squat' && ctx.week <= 6
-        const inc = big ? 5 : step
-        return out('increase', work + inc, `Все подходы чисто. +${fmtKg(inc)} кг.`, { failStreak: 0 })
-      }
-      const fs = base.failStreak + 1
-      if (fs >= 2) return out('decrease', roundDown(work * 0.9, step), 'Два срыва подряд. −10%.', { failStreak: 0 })
-      return out('keep', work, 'Не добрал. Повторяем вес.', { failStreak: fs })
-    }
     case 'pullup': {
       if (enough && sets.every((s) => s.reps >= 10 && rirOk(s)))
         return out('increase', work + 2.5, '10+ во всех подходах. Вешаем +2,5 кг.', { failStreak: 0 })
       return out('keep', work, 'Добираем повторы до 10 во всех подходах.')
     }
+    case 'bench_heavy':
+    case 'linear':
     case 'double':
     default: {
+      // двойная прогрессия: верх диапазона во всех подходах → вес вверх; низ не добран 2 раза подряд → −10%
       if (top && step > 0) return out('increase', work + step, `Верх диапазона взят. +${fmtKg(step)} кг, снова с низа.`, { failStreak: 0 })
-      return out('keep', work, `Держим вес, пока не возьмёшь ${item.repsMax} во всех подходах.`)
+      if (hit || !enough) return out('keep', work, `Держим вес, пока не возьмёшь ${item.repsMax} во всех подходах.`, { failStreak: hit ? 0 : base.failStreak })
+      const fs = base.failStreak + 1
+      if (fs >= 2) return out('decrease', roundDown(work * 0.9, step), 'Второй раз не добрал низ диапазона. −10% и снова вверх.', { failStreak: 0 })
+      return out('keep', work, 'Не добрал. Повторяем вес.', { failStreak: fs })
     }
   }
 }

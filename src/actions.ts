@@ -10,7 +10,7 @@ export async function loadStates(): Promise<Record<string, ExerciseState>> {
 }
 
 export function planFor(w: Workout, states: Record<string, ExerciseState | undefined>): PlannedWorkout {
-  return planWorkout(w.dayId, { week: w.week, isDeload: DELOAD_WEEKS.includes(w.week) && !w.test, isTest: w.test, benchBase: w.benchBase }, states, w.light)
+  return planWorkout(w.dayId, { week: w.week, cycle: w.cycle, isDeload: DELOAD_WEEKS.includes(w.week) && !w.test, isTest: w.test, benchBase: w.benchBase }, states, w.light)
 }
 
 /** Базовый 1ПМ жима для цикла. Цикл 1 — стартовая оценка. Дальше — результат теста, иначе лучший e1RM на момент старта цикла. */
@@ -107,7 +107,8 @@ export async function finishWorkout(id: number, effort: number, notes: string) {
     const bench = await db.states.get('bench')
     const best = Math.max(START_E1RM, bench?.bestE1rm ?? 0)
     await setMeta(`cycleBase-${w.cycle + 1}`, Math.round(best * 2) / 2)
-    if (bench) await db.states.put({ ...bench, holdKg: undefined, failStreak: 0 })
+    // новый цикл жима: рабочий вес ≈78% от нового максимума (5–7 повторов)
+    if (bench) await db.states.put({ ...bench, weight: Math.floor((best * 0.78) / 2.5) * 2.5, holdKg: undefined, failStreak: 0 })
   }
 }
 

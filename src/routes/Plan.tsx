@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { CYCLE_WEEKS, DAYS, benchRow, cycleGoal, type DayId } from '../data/program'
+import { BENCH_START, CYCLE_WEEKS, DAYS, PHASE_NAME, cycleGoal, weekPhase, type DayId } from '../data/program'
 import { dayInfo, humanDate, isoDate, shortDate, weekDates, weekdayShort } from '../engine/calendar'
 import { fmtKg, planWorkout } from '../engine/coach'
 import { ExerciseSheet, ExerciseThumb } from '../ui/ExerciseSheet'
@@ -9,13 +9,7 @@ import { useCycleBase, useStates, useWorkouts } from '../ui/hooks'
 import { Button, Header, Pill, Sheet, cx } from '../ui/kit'
 import { useStart } from '../ui/useStart'
 
-const BLOCK_TONE: Record<string, string> = {
-  Накопление: 'text-lime',
-  'Сила + объём': 'text-ember',
-  Интенсификация: 'text-rose',
-  Разгрузка: 'text-sky',
-  'Разгрузка + тест': 'text-sky',
-}
+const PHASE_TONE = { runin: 'text-mute', accum: 'text-lime', peak: 'text-ember', deload: 'text-sky' } as const
 
 export function Plan() {
   const today = isoDate()
@@ -47,7 +41,10 @@ export function Plan() {
         <div className="text-[13px] text-mute">Нажми на день, чтобы увидеть упражнения</div>
         {Array.from({ length: CYCLE_WEEKS }, (_, i) => i + 1).map((week) => {
           const dates = weekDates(week, cycle)
-          const b = benchRow(week, base)
+          const phase = weekPhase(week, cycle)
+          const row = cycle === 1 ? BENCH_START[week] : undefined
+          const benchKg = row ? `${fmtKg(row.kg)} кг` : phase === 'deload' ? 'тот же вес' : 'по прогрессу'
+          const benchSets = row ? `${row.sets} ${plural(row.sets, 'подход', 'подхода', 'подходов')} по ${row.repsMin === row.repsMax ? row.repsMin : `${row.repsMin}–${row.repsMax}`}` : phase === 'deload' ? '2 подхода' : '4 подхода по 5–7'
           const isCur = week === curWeek
           const past = info.started && week < curWeek
           const doneN = dates.filter((d) => doneMap.has(`${cycle}-${week}-${dayInfo(d).slot}`)).length
@@ -59,16 +56,12 @@ export function Plan() {
                     <span className="text-[19px] font-bold">Неделя {week}</span>
                     {isCur && <Pill tone="lime">сейчас</Pill>}
                   </div>
-                  <div className={cx('text-[13px] font-semibold', BLOCK_TONE[b.block])}>{b.block}</div>
+                  <div className={cx('text-[13px] font-semibold', PHASE_TONE[phase])}>{week === 12 ? 'Разгрузка + тест жима' : PHASE_NAME[phase]}</div>
                 </div>
                 <div className="text-right">
                   <div className="text-[12px] text-mute">Жим лёжа</div>
-                  <div className="text-[17px] font-bold tabular">{week === 12 ? 'тест на максимум' : `${fmtKg(b.kg)} кг`}</div>
-                  {week !== 12 && (
-                    <div className="text-[12px] text-mute">
-                      {b.sets} {plural(b.sets, 'подход', 'подхода', 'подходов')} по {b.reps}
-                    </div>
-                  )}
+                  <div className="text-[17px] font-bold tabular">{week === 12 ? 'тест на максимум' : benchKg}</div>
+                  {week !== 12 && <div className="text-[12px] text-mute">{benchSets}</div>}
                 </div>
               </div>
               <div className="mt-3 flex gap-1.5">

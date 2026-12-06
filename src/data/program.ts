@@ -31,6 +31,8 @@ export interface Exercise {
   perSide?: boolean
   dumbbellPair?: boolean
   bodyweight?: boolean
+  /** базовое упражнение со штангой: во вкатывание остаётся 3 подхода */
+  main?: boolean
 }
 
 export interface Prescription {
@@ -54,21 +56,21 @@ export interface DayPlan {
 }
 
 export const EXERCISES: Record<string, Exercise> = {
-  bench: { id: 'bench', name: 'Жим штанги лёжа', short: 'Жим лёжа', group: 'hpress', progression: 'bench_heavy', stepKg: 2.5 },
+  bench: { id: 'bench', name: 'Жим штанги лёжа', short: 'Жим лёжа', group: 'hpress', progression: 'bench_heavy', stepKg: 2.5, main: true },
   chestRow: { id: 'chestRow', name: 'Тяга Т-грифа / гантелей с упором грудью', short: 'Тяга с упором', group: 'hpull', progression: 'double', stepKg: 2.5 },
   seatedDbPress: { id: 'seatedDbPress', name: 'Жим гантелей сидя', group: 'vpress', progression: 'double', stepKg: 2, dumbbellPair: true },
   pullup: { id: 'pullup', name: 'Подтягивания', group: 'vpull', progression: 'pullup', stepKg: 2.5, bodyweight: true },
   triPushdown: { id: 'triPushdown', name: 'Разгибания рук на блоке (канат)', short: 'Разгибания на блоке', group: 'arms', progression: 'double', stepKg: 2.5 },
   facePull: { id: 'facePull', name: 'Тяга каната к лицу (face pull)', short: 'Face pull', group: 'reardelt', progression: 'double', stepKg: 2.5 },
 
-  squat: { id: 'squat', name: 'Приседания со штангой', short: 'Присед', group: 'squat', progression: 'linear', stepKg: 2.5 },
-  rdl: { id: 'rdl', name: 'Румынская тяга со штангой', short: 'Румынская тяга', group: 'hinge', progression: 'linear', stepKg: 2.5 },
+  squat: { id: 'squat', name: 'Приседания со штангой', short: 'Присед', group: 'squat', progression: 'double', main: true, stepKg: 2.5 },
+  rdl: { id: 'rdl', name: 'Румынская тяга со штангой', short: 'Румынская тяга', group: 'hinge', progression: 'double', main: true, stepKg: 2.5 },
   bulgarian: { id: 'bulgarian', name: 'Болгарские выпады с гантелями', short: 'Болгарские выпады', group: 'single', progression: 'double', stepKg: 2, perSide: true, dumbbellPair: true },
   legCurl: { id: 'legCurl', name: 'Сгибание ног в тренажёре', short: 'Сгибание ног', group: 'hams', progression: 'double', stepKg: 5 },
   calfRaise: { id: 'calfRaise', name: 'Подъём на носки стоя', short: 'Икры', group: 'other', progression: 'double', stepKg: 5 },
   plank: { id: 'plank', name: 'Планка', group: 'core', progression: 'double', stepKg: 0, unit: 's', bodyweight: true },
 
-  pauseBench: { id: 'pauseBench', name: 'Жим лёжа с паузой 1 с', short: 'Жим с паузой', group: 'hpress', progression: 'linear', stepKg: 2.5 },
+  pauseBench: { id: 'pauseBench', name: 'Жим лёжа с паузой 1 с', short: 'Жим с паузой', group: 'hpress', progression: 'double', main: true, stepKg: 2.5 },
   inclineDb: { id: 'inclineDb', name: 'Жим гантелей на наклонной (30°)', short: 'Наклонный жим гантелей', group: 'incline', progression: 'double', stepKg: 2, dumbbellPair: true },
   latPulldown: { id: 'latPulldown', name: 'Тяга верхнего блока широким хватом', short: 'Верхний блок', group: 'vpull', progression: 'double', stepKg: 5 },
   cableRow: { id: 'cableRow', name: 'Тяга горизонтального блока к поясу', short: 'Горизонтальный блок', group: 'hpull', progression: 'double', stepKg: 5 },
@@ -82,7 +84,7 @@ export const EXERCISES: Record<string, Exercise> = {
   hangingLeg: { id: 'hangingLeg', name: 'Подъём ног в висе', group: 'core', progression: 'double', stepKg: 0, bodyweight: true },
   cableCrunch: { id: 'cableCrunch', name: 'Скручивания на верхнем блоке', short: 'Скручивания на блоке', group: 'core', progression: 'double', stepKg: 5 },
 
-  closeGrip: { id: 'closeGrip', name: 'Жим лёжа узким хватом', short: 'Узкий жим', group: 'hpress', progression: 'linear', stepKg: 2.5 },
+  closeGrip: { id: 'closeGrip', name: 'Жим лёжа узким хватом', short: 'Узкий жим', group: 'hpress', progression: 'double', main: true, stepKg: 2.5 },
   neutralPullup: { id: 'neutralPullup', name: 'Подтягивания нейтральным хватом', short: 'Подтягивания нейтр.', group: 'vpull', progression: 'pullup', stepKg: 2.5, bodyweight: true },
   dips: { id: 'dips', name: 'Отжимания на брусьях', short: 'Брусья', group: 'hpress', progression: 'pullup', stepKg: 2.5, bodyweight: true },
   oneArmRow: { id: 'oneArmRow', name: 'Тяга гантели одной рукой', short: 'Тяга гантели', group: 'hpull', progression: 'double', stepKg: 2, perSide: true },
@@ -106,13 +108,13 @@ export const DAYS: Record<DayId, DayPlan> = {
     title: 'Верх: тяжёлый жим',
     short: 'Верх',
     subtitle: 'Грудь, спина, плечи, трицепс',
-    focus: 'тяжёлый жим лёжа, горизонтальная тяга',
+    focus: 'тяжёлый жим лёжа, спина, плечи',
     items: [
-      p('bench', 4, 5, 5, 2, 180, 62.5),
-      p('chestRow', 4, 6, 10, 2, 120),
-      p('seatedDbPress', 3, 8, 12, 2, 120, 18),
+      p('bench', 4, 5, 7, 2, 180, 62.5),
+      p('chestRow', 3, 8, 12, 2, 120),
+      p('seatedDbPress', 3, 8, 12, 2, 120, 16),
       p('pullup', 3, 6, 10, 2, 120),
-      p('triPushdown', 3, 10, 15, 1, 75),
+      p('triPushdown', 3, 12, 20, 1, 75),
       p('facePull', 3, 12, 20, 1, 60),
     ],
   },
@@ -123,11 +125,11 @@ export const DAYS: Record<DayId, DayPlan> = {
     subtitle: 'Квадрицепс, ягодицы, задняя поверхность, пресс',
     focus: 'присед, ягодицы, кор',
     items: [
-      p('squat', 3, 8, 8, 3, 180, 40),
+      p('squat', 3, 6, 8, 2, 180, 40),
       p('rdl', 3, 8, 10, 2, 120, 40),
-      p('bulgarian', 3, 8, 12, 2, 90, 12),
-      p('legCurl', 3, 10, 15, 1, 75),
-      p('calfRaise', 3, 10, 15, 1, 60),
+      p('bulgarian', 3, 8, 12, 2, 90, 10),
+      p('legCurl', 3, 12, 20, 1, 75),
+      p('calfRaise', 3, 12, 20, 1, 60),
       p('plank', 3, 30, 60, null, 45, 0),
     ],
   },
@@ -136,29 +138,29 @@ export const DAYS: Record<DayId, DayPlan> = {
     title: 'Верх: объём',
     short: 'Верх',
     subtitle: 'Грудь, спина, средняя дельта, бицепс',
-    focus: 'жим с паузой, плечи, широчайшие',
+    focus: 'жим с паузой, широчайшие, плечи',
     items: [
-      p('pauseBench', 4, 6, 6, 2, 150, 52.5),
-      p('inclineDb', 3, 8, 12, 2, 120, 24),
-      p('latPulldown', 3, 8, 12, 2, 120, 80),
-      p('cableRow', 3, 10, 12, 2, 90),
+      p('pauseBench', 3, 8, 10, 2, 150, 45),
+      p('inclineDb', 3, 8, 12, 2, 120, 20),
+      p('latPulldown', 3, 8, 12, 2, 120, 70),
+      p('cableRow', 3, 10, 15, 2, 90),
       p('lateralRaise', 4, 12, 20, 1, 60),
-      p('inclineCurl', 3, 10, 15, 1, 60),
+      p('inclineCurl', 3, 12, 20, 1, 60),
     ],
   },
   lowerB: {
     id: 'lowerB',
-    title: 'Ноги: ягодицы',
+    title: 'Ноги: задняя поверхность',
     short: 'Ноги',
-    subtitle: 'Ягодицы, задняя поверхность, квадрицепс, пресс',
-    focus: 'гиперэкстензия, ягодицы, задняя поверхность, пресс',
+    subtitle: 'Задняя поверхность, ягодицы, квадрицепс, пресс',
+    focus: 'задняя поверхность бедра, ягодицы, пресс',
     items: [
-      p('backExt', 3, 10, 15, 2, 90, 0),
       p('legPress', 3, 10, 15, 2, 120),
-      p('hipThrust', 3, 8, 12, 2, 90, 60),
-      p('legExt', 2, 12, 15, 1, 60),
+      p('backExt', 3, 10, 15, 2, 90, 0),
+      p('legCurl', 3, 12, 20, 1, 75),
+      p('legExt', 2, 15, 20, 1, 60),
       p('hangingLeg', 3, 8, 15, 1, 60),
-      p('cableCrunch', 3, 12, 15, 1, 60),
+      p('cableCrunch', 3, 12, 20, 1, 60),
     ],
   },
   upperC: {
@@ -168,12 +170,11 @@ export const DAYS: Record<DayId, DayPlan> = {
     subtitle: 'Трицепс, бицепс, спина, плечи',
     focus: 'узкий жим, руки, средняя и задняя дельта',
     items: [
-      p('closeGrip', 3, 8, 8, 2, 150, 50),
-      p('neutralPullup', 3, 5, 8, 2, 120),
-      p('oneArmRow', 3, 10, 12, 2, 90, 30),
+      p('closeGrip', 3, 8, 10, 2, 150, 42.5),
+      p('neutralPullup', 3, 6, 10, 2, 120),
       p('lateralRaise', 3, 12, 20, 1, 60),
       p('reverseFly', 3, 15, 20, 1, 60),
-      p('armsSuperset', 3, 10, 15, 1, 60),
+      p('armsSuperset', 3, 12, 20, 1, 60),
     ],
   },
 }
@@ -183,35 +184,35 @@ export const WEEK_SLOTS: SlotId[] = ['upperA', 'lowerA', 'rest', 'upperB', 'lowe
 export const START_DATE = '2026-12-06'
 export const CYCLE_WEEKS = 12
 
+// ---------- мезоцикл 6 недель (цикл 12 недель = 2 мезоцикла) ----------
+
+export type Phase = 'runin' | 'accum' | 'peak' | 'deload'
+export const PHASE_NAME: Record<Phase, string> = { runin: 'Вкатывание', accum: 'Накопление', peak: 'Пик', deload: 'Разгрузка' }
+
+/** Фаза недели. Вкатывание — только в первые 2 недели самого первого цикла. */
+export function weekPhase(week: number, cycle = 1): Phase {
+  if (week === 6 || week === 12) return 'deload'
+  if (week === 5 || week === 11) return 'peak'
+  if (cycle <= 1 && week <= 2) return 'runin'
+  return 'accum'
+}
+
+/** Запас повторов для базовых упражнений по неделям; изоляция — на 1 меньше. */
+export const WEEK_RIR: Record<number, number> = { 1: 3, 2: 3, 3: 2, 4: 2, 5: 1, 6: 4, 7: 3, 8: 3, 9: 2, 10: 2, 11: 1, 12: 4 }
+
 export interface BenchWeek {
   sets: number
-  reps: number
+  repsMin: number
+  repsMax: number
   kg: number
-  rir: number
-  block: string
 }
 
-/** Тяжёлый жим (день «Верх: тяжёлый жим») по неделям. */
-export const BENCH_TABLE: Record<number, BenchWeek> = {
-  1: { sets: 4, reps: 5, kg: 62.5, rir: 3, block: 'Накопление' },
-  2: { sets: 4, reps: 5, kg: 65, rir: 2, block: 'Накопление' },
-  3: { sets: 4, reps: 5, kg: 67.5, rir: 2, block: 'Накопление' },
-  4: { sets: 3, reps: 5, kg: 57.5, rir: 4, block: 'Разгрузка' },
-  5: { sets: 5, reps: 3, kg: 70, rir: 2, block: 'Сила + объём' },
-  6: { sets: 5, reps: 3, kg: 72.5, rir: 2, block: 'Сила + объём' },
-  7: { sets: 5, reps: 3, kg: 75, rir: 1, block: 'Сила + объём' },
-  8: { sets: 3, reps: 3, kg: 62.5, rir: 4, block: 'Разгрузка' },
-  9: { sets: 4, reps: 2, kg: 75, rir: 2, block: 'Интенсификация' },
-  10: { sets: 4, reps: 2, kg: 77.5, rir: 1, block: 'Интенсификация' },
-  11: { sets: 4, reps: 2, kg: 80, rir: 1, block: 'Интенсификация' },
-  12: { sets: 3, reps: 3, kg: 60, rir: 4, block: 'Разгрузка + тест' },
-}
-
-/** Строка тяжёлого жима для цикла: таблица масштабируется под базовый 1ПМ цикла. */
-export function benchRow(week: number, base: number = START_E1RM): BenchWeek {
-  const row = BENCH_TABLE[week]
-  if (Math.abs(base - START_E1RM) < 0.01) return row
-  return { ...row, kg: Math.round((row.kg * base) / START_E1RM / 2.5) * 2.5 }
+/** Тяжёлый жим: первые 4 недели первого цикла по таблице, дальше двойная прогрессия 4 × 5–7. */
+export const BENCH_START: Record<number, BenchWeek> = {
+  1: { sets: 3, repsMin: 6, repsMax: 6, kg: 55 },
+  2: { sets: 3, repsMin: 6, repsMax: 6, kg: 57.5 },
+  3: { sets: 4, repsMin: 5, repsMax: 6, kg: 60 },
+  4: { sets: 4, repsMin: 5, repsMax: 7, kg: 62.5 },
 }
 
 /** Цель цикла: +7% к базе (для цикла 1 — 82,5). */
@@ -219,10 +220,7 @@ export function cycleGoal(base: number = START_E1RM): number {
   return Math.abs(base - START_E1RM) < 0.01 ? BENCH_CYCLE_GOAL : Math.round((base * 1.07) / 2.5) * 2.5
 }
 
-/** RIR вспомогательных упражнений по неделям (из таблицы блоков). */
-export const WEEK_RIR: Record<number, number> = { 1: 3, 2: 2, 3: 2, 4: 4, 5: 2, 6: 2, 7: 1, 8: 4, 9: 2, 10: 1, 11: 1, 12: 4 }
-
-export const DELOAD_WEEKS = [4, 8, 12]
+export const DELOAD_WEEKS = [6, 12]
 export const TEST_DATE = '2027-02-26'
 export const BENCH_GOAL = 100
 export const BENCH_CYCLE_GOAL = 82.5
@@ -285,22 +283,96 @@ export const MOBILITY: string[] = [
   'Мёртвый жук — 2 × 8 на сторону',
 ]
 
+const WARMUP_BASE = ['3 мин велотренажёр или гребля', 'Кошка-корова × 10', 'Вращения в грудном отделе × 8 на сторону', '«Ангел» у стены × 10']
 export const WARMUP: Record<'upper' | 'lower', string[]> = {
-  upper: ['3 мин велотренажёр или гребля', 'Махи руками и вращения плечами', '«Ангел» у стены', 'Вращения в грудном отделе', '2–4 разминочных подхода в первом упражнении'],
+  upper: [...WARMUP_BASE, 'Разминочные подходы перед первым упражнением'],
   lower: [
-    '3 мин велотренажёр или гребля',
-    'Глубокий присед с удержанием',
-    'Растяжка 90/90',
-    'Ягодичный мост',
-    '2 × 5 румынской тяги с пустым грифом',
-    '2 × 5 гоблет-приседа 16–20 кг',
+    ...WARMUP_BASE,
+    'Растяжка 90/90 × 5 на сторону',
+    'Колено к стене (голеностоп) × 10 на ногу',
+    'Глубокий присед с удержанием 30 с',
+    'Разминочные подходы перед первым упражнением',
   ],
 }
 
-export const NUTRITION = {
-  kcal: '3000–3100 ккал',
-  protein: '150–165 г',
-  fat: '70–80 г',
-  carbs: '380–430 г',
-  gainPerWeek: '+0,25–0,5 кг/нед',
+export const COOLDOWN: string[] = ['Вис на турнике 30 с', 'Растяжка бедра у стены (couch stretch) 45 с на сторону', 'Растяжка груди у стены 30 с на сторону', 'Спокойное дыхание лёжа 1 мин']
+
+/** Разминочные подходы: штанга — 3 до ~85% рабочего, остальное — 1–2 лёгких. */
+export function warmupSets(kg: number | null, main: boolean): string | null {
+  if (!main || !kg || kg < 30) return null
+  const r = (x: number) => Math.max(20, Math.round(x / 2.5) * 2.5)
+  const w = [`20 × 10`, `${r(kg * 0.7)} × 5`, `${r(kg * 0.85)} × 3`]
+  return `Разминка: ${w.join(', ').replace(/\./g, ',')}, затем рабочие`
 }
+
+export const NUTRITION = {
+  kcal: '2900–3000 ккал',
+  protein: '≈165 г',
+  gainPerWeek: '+0,25–0,5 кг в неделю',
+}
+
+export interface Meal {
+  title: string
+  when?: string
+  main: { text: string; kcal: number; protein: number }
+  alts: { text: string; kcal: number; protein: number }[]
+}
+
+const m = (text: string, kcal: number, protein: number) => ({ text, kcal, protein })
+
+/** Рацион на день (тренировка вечером) с равноценными заменами. */
+export const MEALS: Meal[] = [
+  {
+    title: 'Завтрак',
+    main: m('Овсянка 80 г на молоке 250 мл + банан + 2 яйца', 670, 30),
+    alts: [
+      m('Яичница из 3 яиц + 2 тоста с сыром + яблоко', 650, 35),
+      m('Сырники из 250 г творога + 2 ст. л. сметаны + банан', 650, 45),
+      m('3 бутерброда с ветчиной и сыром + кефир 250 мл', 700, 40),
+    ],
+  },
+  {
+    title: 'Обед',
+    main: m('Гречка или рис 100 г (сухими) + куриное филе 150 г + овощи + 1 ст. л. масла + хлеб', 735, 46),
+    alts: [
+      m('Картошка 400 г + куриные бёдра 200 г + салат из свежих овощей', 750, 40),
+      m('Плов с курицей: рис 100 г + курица 150 г + морковь, лук', 750, 45),
+      m('Макароны 100 г + банка тунца + 30 г сыра', 700, 50),
+    ],
+  },
+  {
+    title: 'Перекус',
+    when: 'за 1–2 часа до зала',
+    main: m('Творог 5% 200 г + 1 ст. л. мёда + банан', 400, 35),
+    alts: [
+      m('Греческий йогурт 300 г + 20 г орехов', 400, 30),
+      m('2 бутерброда с сыром или ветчиной + молоко 250 мл', 450, 30),
+      m('Протеиновый коктейль на молоке + банан', 400, 35),
+    ],
+  },
+  {
+    title: 'Ужин',
+    when: 'после зала',
+    main: m('Макароны 100 г (сухими) + говяжий фарш 150 г + томатный соус', 820, 40),
+    alts: [
+      m('Рис 100 г + запечённая рыба (хек, минтай) 200 г + овощи + 1 ст. л. масла', 650, 45),
+      m('Гречка 100 г + говяжий гуляш 150 г', 750, 45),
+      m('Омлет из 4 яиц с 30 г сыра + 2 куска хлеба + овощи', 650, 40),
+    ],
+  },
+  {
+    title: 'Перед сном',
+    main: m('Кефир 500 мл', 265, 15),
+    alts: [m('Творог 5% 150 г', 180, 25), m('Молоко 400 мл', 220, 12)],
+  },
+]
+
+export const NUTRITION_RULES: string[] = [
+  'В дни отдыха ешь так же.',
+  'Креатин 5 г каждый день.',
+  'Готовь 2 раза в неделю (вс и ср) на 3 дня: курица в духовке 35–40 минут и кастрюля крупы, по контейнерам.',
+  'Овощи — нарезанные или замороженные смеси. 2–3 фрукта или порции овощей в день, вода около 3 л.',
+  'Взвешивайся утром 3–4 раза в неделю и смотри среднее за неделю.',
+  'Прибавка меньше 0,2 кг в неделю две недели подряд — добавь 200 ккал (хлеб с сыром или 30 г орехов).',
+  'Прибавка больше 0,6 кг в неделю — убери хлеб и мёд.',
+]

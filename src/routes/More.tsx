@@ -2,7 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { hardRefresh } from '../pwa'
 import { getSyncKey, getSyncStatus, onSyncStatus, setSyncKey, syncNow } from '../sync'
-import { CYCLE_WEEKS, DAYS, MOBILITY, NUTRITION, TECHNIQUE, WEEK_SLOTS, type DayId } from '../data/program'
+import { CYCLE_WEEKS, DAYS, MEALS, MOBILITY, NUTRITION, NUTRITION_RULES, TECHNIQUE, WEEK_SLOTS, type DayId } from '../data/program'
 import { markBackup } from '../actions'
 import { db, exportAll, importAll, wipeAll } from '../db'
 import { addDays, humanDate, isoDate, weekDates } from '../engine/calendar'
@@ -257,24 +257,51 @@ export function More() {
       </Sheet>
 
       <Sheet open={panel === 'nutrition'} onClose={() => setPanel(null)} title="Питание">
-        <div className="grid grid-cols-2 gap-2">
+        <div className="grid grid-cols-3 gap-2">
           {[
             ['Калории', NUTRITION.kcal],
             ['Белок', NUTRITION.protein],
-            ['Жиры', NUTRITION.fat],
-            ['Углеводы', NUTRITION.carbs],
+            ['Прибавка', NUTRITION.gainPerWeek],
           ].map(([k, v]) => (
             <div key={k} className="rounded-2xl bg-card2 p-3">
               <div className="text-[12px] text-mute">{k}</div>
-              <div className="mt-0.5 font-bold">{v}</div>
+              <div className="mt-0.5 text-[14px] font-bold leading-snug">{v}</div>
+            </div>
+          ))}
+        </div>
+        <div className="mt-4 space-y-2.5">
+          {MEALS.map((meal) => (
+            <div key={meal.title} className="rounded-2xl bg-card2 p-3.5">
+              <div className="flex items-baseline justify-between gap-2">
+                <div className="font-semibold text-lime">
+                  {meal.title}
+                  {meal.when && <span className="ml-1.5 text-[13px] font-normal text-mute">{meal.when}</span>}
+                </div>
+                <div className="shrink-0 text-[12px] text-mute tabular">
+                  {meal.main.kcal} ккал · {meal.main.protein} г белка
+                </div>
+              </div>
+              <div className="mt-1 text-[15px] leading-snug">{meal.main.text}</div>
+              <details className="mt-2">
+                <summary className="cursor-pointer list-none text-[13px] font-semibold text-sky">Чем заменить ▾</summary>
+                <ul className="mt-2 space-y-2">
+                  {meal.alts.map((a) => (
+                    <li key={a.text} className="text-[14px] leading-snug">
+                      {a.text}
+                      <span className="ml-1 text-[12px] text-mute tabular">
+                        · {a.kcal} ккал · {a.protein} г
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </details>
             </div>
           ))}
         </div>
         <ul className="mt-4 space-y-2 text-[15px]">
-          <li>Темп набора: {NUTRITION.gainPerWeek}. Быстрее — урежь углеводы на 200 ккал, медленнее — добавь.</li>
-          <li>Белок 4 приёма по 35–45 г.</li>
-          <li>Креатин моногидрат 3–5 г каждый день.</li>
-          <li>Перед тренировкой — углеводы за 1,5–2 часа.</li>
+          {NUTRITION_RULES.map((r) => (
+            <li key={r}>• {r}</li>
+          ))}
         </ul>
       </Sheet>
 
@@ -290,14 +317,14 @@ export function More() {
 
       <Sheet open={panel === 'rules'} onClose={() => setPanel(null)} title="Правила тренера">
         <ul className="space-y-3 text-[15px]">
-          <li><b>Жим тяжёлый:</b> по таблице недели. Два срыва подряд — минус 5%.</li>
-          <li><b>Штанга:</b> все повторы выполнены — +2,5 кг (присед и трэп-гриф +5 кг до 6-й недели). Два срыва — минус 10%.</li>
-          <li><b>Вспомогательные:</b> двойная прогрессия. Верх диапазона во всех подходах — добавляем вес.</li>
+          <li><b>Блоки по 6 недель:</b> 1–2 вкатывание (меньше подходов, легко), 3–4 накопление, 5 пик (последний подход до предела), 6 разгрузка.</li>
+          <li><b>Жим тяжёлый:</b> первые 4 недели по таблице (55 → 62,5 кг), дальше 4 подхода по 5–7: сделал 7 во всех подходах — +2,5 кг.</li>
+          <li><b>Все упражнения:</b> верх диапазона во всех подходах — добавляем вес: штанга +2,5 кг, гантели +1–2 кг, блоки +5 кг. Не добрал низ два раза подряд — минус 10%.</li>
           <li><b>Подтягивания:</b> до 10 повторов, потом +2,5 кг.</li>
           <li><b>Оценка подхода:</b> «легко» — следующий подход тяжелее, «на пределе» — легче на 5%.</li>
           <li><b>Боль:</b> 4–6 — замена упражнения и −20%. 7+ — стоп.</li>
-          <li><b>Разгрузка</b> (нед. 4, 8, 12): вдвое меньше подходов, вес −12%, всё легко.</li>
-          <li><b>Новый цикл:</b> после теста жима веса следующих 12 недель пересчитываются от нового максимума, цель +7%.</li>
+          <li><b>Разгрузка</b> (6-я и 12-я недели): вдвое меньше подходов, вес тот же, всё легко.</li>
+          <li><b>Новый цикл:</b> после теста жима рабочий вес жима пересчитывается от нового максимума, цель +7%.</li>
         </ul>
       </Sheet>
     </div>

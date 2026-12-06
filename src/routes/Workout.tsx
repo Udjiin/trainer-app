@@ -240,7 +240,7 @@ export function WorkoutScreen() {
                 </div>
               </div>
             </div>
-            {item.note && <div className="mt-2 text-[14px] text-ember">{item.note}</div>}
+            {item.note && <div className="mt-2 text-[14px] text-sky">{item.note}</div>}
             {item.kg === null && !item.exercise.bodyweight && done.length === 0 && (
               <div className="mt-2 text-[14px] text-mute">Первый раз: возьми вес, с которым сделаешь все повторы и останется ещё 2 в запасе. Дальше вес подберу сам.</div>
             )}

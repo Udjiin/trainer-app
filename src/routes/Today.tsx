@@ -1,7 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { BENCH_GOAL, DAYS, MOBILITY, START_DATE, WARMUP, benchRow, cycleGoal, type DayId } from '../data/program'
+import { BENCH_GOAL, COOLDOWN, DAYS, MOBILITY, PHASE_NAME, START_DATE, WARMUP, cycleGoal, weekPhase, type DayId } from '../data/program'
 import { db } from '../db'
 import { dayInfo, humanDate, isoDate, weekDates, weekdayShort } from '../engine/calendar'
 import { fmtKg, planWorkout } from '../engine/coach'
@@ -49,19 +49,18 @@ export function Today() {
   const todayDone = isTraining && isDone(sel.date)
   const base = useCycleBase(Math.max(1, sel.cycle))
   const plan = isTraining ? planWorkout(sel.slot as DayId, { ...sel, benchBase: base }, states) : null
-  const block = benchRow(target.week || 1, base)
   const newCycle = target.cycle > 1 && target.week === 1
   const bench = states.bench?.bestE1rm ?? 77
   const doneThisWeek = dates.filter(isDone).length
 
   const trainerLines: string[] = beforeStart
-    ? ['Старт завтра: верх тела, тяжёлый жим. Жим 62,5 кг, 4 подхода по 5 раз.', 'Сегодня: еда, вода, сон 8 часов. Креатин 5 г.']
+    ? ['Старт завтра: верх тела. Жим 55 кг, 3 подхода по 6 раз — вкатываемся.', 'Сегодня: еда, вода, сон 8 часов. Креатин 5 г.']
     : active
       ? ['Тренировка не закончена. Возвращайся и добивай.']
       : !target.slot.startsWith('rest') && isDone(target.date)
         ? ['Сегодня отработал. Теперь белок и сон.']
         : !target.slot.startsWith('rest')
-          ? [newCycle ? `Цикл ${target.cycle}. База жима ${fmtKg(base)} кг, цель цикла ${fmtKg(cycleGoal(base))}. Веса пересчитаны.` : `${DAYS[target.slot as DayId].title}. ${target.isDeload ? 'Разгрузка — работай легко и чисто.' : 'Без отговорок.'}`, missed.length ? `Пропущено на этой неделе: ${missed.length}. Компенсируем.` : 'Неделя идёт по плану.']
+          ? [newCycle ? `Цикл ${target.cycle}. База жима ${fmtKg(base)} кг, цель цикла ${fmtKg(cycleGoal(base))}. Веса пересчитаны.` : `${DAYS[target.slot as DayId].title}. ${target.isDeload ? 'Разгрузка — вдвое меньше подходов, вес тот же.' : 'Без отговорок.'}`, missed.length ? `Пропущено на этой неделе: ${missed.length}. Компенсируем.` : 'Неделя идёт по плану.']
           : [target.slot === 'restPadel' ? 'Отдых или падел. Мобильность 15 минут — обязательно.' : 'День восстановления. 15 минут мобильности, белок 150+ г.']
 
   return (
@@ -74,7 +73,7 @@ export function Today() {
           <h1 className="text-[34px] font-bold leading-tight tracking-tight">{beforeStart ? 'Завтра старт' : 'Сегодня'}</h1>
           {!beforeStart && (
             <Pill tone={target.isDeload ? 'sky' : 'lime'}>
-              Неделя {target.week} · {block?.block}
+              Неделя {target.week} · {PHASE_NAME[weekPhase(target.week, target.cycle)]}
             </Pill>
           )}
         </div>
@@ -183,6 +182,14 @@ export function Today() {
               <summary className="cursor-pointer list-none text-center">Разминка 8 минут ▾</summary>
               <ul className="mt-2 space-y-1">
                 {WARMUP[plan.dayId.startsWith('upper') ? 'upper' : 'lower'].map((w) => (
+                  <li key={w}>• {w}</li>
+                ))}
+              </ul>
+            </details>
+            <details className="mt-2 text-[14px] text-mute">
+              <summary className="cursor-pointer list-none text-center">Заминка 5 минут ▾</summary>
+              <ul className="mt-2 space-y-1">
+                {COOLDOWN.map((w) => (
                   <li key={w}>• {w}</li>
                 ))}
               </ul>

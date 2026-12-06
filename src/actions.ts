@@ -68,13 +68,8 @@ export async function cancelWorkout(id: number) {
   })
 }
 
-export async function finishWorkout(id: number, effort: number, notes: string) {
-  const w = await db.workouts.get(id)
-  if (!w) return
-  const states = await loadStates()
-  const plan = planFor(w, states)
-  const sets = await db.sets.where('workoutId').equals(id).toArray()
-  const decisions = plan.items
+function decide(w: Workout, plan: PlannedWorkout, sets: SetLog[], states: Record<string, ExerciseState | undefined>) {
+  return plan.items
     .filter((it) => !w.skipped.includes(it.exercise.id))
     .map((it) =>
       progressExercise(
@@ -85,6 +80,38 @@ export async function finishWorkout(id: number, effort: number, notes: string) {
       ),
     )
     .filter((d): d is NonNullable<typeof d> => d !== null)
+}
+
+/** Удалить завершённую (или ошибочную) тренировку и пересчитать веса по оставшимся. */
+export async function deleteWorkout(id: number) {
+  await db.transaction('rw', [db.workouts, db.sets, db.events, db.states], async () => {
+    await db.sets.where('workoutId').equals(id).delete()
+    await db.events.where('workoutId').equals(id).delete()
+    await db.workouts.delete(id)
+
+    // прогоняем оставшиеся тренировки заново, чтобы веса стали такими, будто удалённой не было
+    const done = (await db.workouts.where('status').equals('done').toArray()).sort((a, b) => a.startedAt - b.startedAt)
+    const states: Record<string, ExerciseState> = {}
+    for (const w of done) {
+      const sets = await db.sets.where('workoutId').equals(w.id!).toArray()
+      for (const d of decide(w, planFor(w, states), sets, states)) states[d.exerciseId] = d.state
+      if (w.test && states.bench) {
+        const best = Math.max(START_E1RM, states.bench.bestE1rm ?? 0)
+        states.bench = { ...states.bench, weight: Math.floor((best * 0.78) / 2.5) * 2.5, holdKg: undefined, failStreak: 0 }
+      }
+    }
+    await db.states.clear()
+    await db.states.bulkPut(Object.values(states))
+  })
+}
+
+export async function finishWorkout(id: number, effort: number, notes: string) {
+  const w = await db.workouts.get(id)
+  if (!w) return
+  const states = await loadStates()
+  const plan = planFor(w, states)
+  const sets = await db.sets.where('workoutId').equals(id).toArray()
+  const decisions = decide(w, plan, sets, states)
 
   const lines = verdict(decisions, sets, plan, effort)
   await db.transaction('rw', db.workouts, db.states, db.events, async () => {

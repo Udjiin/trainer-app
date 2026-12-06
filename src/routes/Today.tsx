@@ -105,8 +105,8 @@ export function Today() {
                 <span className="text-[16px] font-bold tabular">{Number(iso.slice(8))}</span>
                 <span
                   className={cx(
-                    'h-1.5 w-1.5 rounded-full',
-                    ok ? (isToday ? 'bg-black' : 'bg-lime') : miss ? 'bg-rose' : rest ? 'bg-transparent' : isToday ? 'bg-black/40' : 'bg-line',
+                    'h-2 w-2 rounded-full',
+                    ok ? (isToday ? 'bg-black' : 'bg-ok') : miss ? 'bg-rose' : rest ? 'bg-transparent' : isToday ? 'bg-black/40' : 'bg-line',
                   )}
                 />
               </button>

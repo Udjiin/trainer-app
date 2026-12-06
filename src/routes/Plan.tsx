@@ -1,3 +1,4 @@
+import { deleteWorkout } from '../actions'
 import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { BENCH_START, CYCLE_WEEKS, DAYS, PHASE_NAME, cycleGoal, weekPhase, type DayId } from '../data/program'
@@ -23,6 +24,7 @@ export function Plan() {
   const start = useStart()
   const base = useCycleBase(cycle)
   const [exOpen, setExOpen] = useState<string | null>(null)
+  const [confirmDel, setConfirmDel] = useState(false)
 
   const doneMap = useMemo(() => {
     const m = new Map<string, number>()
@@ -38,7 +40,11 @@ export function Plan() {
     <div className="rise">
       <Header sub={`Цикл ${cycle} · цель жима ${fmtKg(cycleGoal(base))} кг`} title="План" />
       <div className="space-y-3 px-5">
-        <div className="text-[13px] text-mute">Нажми на день, чтобы увидеть упражнения</div>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-mute">
+          <span>Нажми на день, чтобы увидеть упражнения</span>
+          <span className="flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-full bg-ok" /> сделано</span>
+          <span className="flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-full bg-rose" /> пропущено</span>
+        </div>
         {Array.from({ length: CYCLE_WEEKS }, (_, i) => i + 1).map((week) => {
           const dates = weekDates(week, cycle)
           const phase = weekPhase(week, cycle)
@@ -77,12 +83,12 @@ export function Plan() {
                       onClick={() => setOpen(d)}
                       className={cx(
                         'press flex flex-1 flex-col items-center rounded-xl py-2',
-                        done ? 'bg-lime text-black' : rest ? 'bg-transparent' : miss ? 'bg-rose/15' : 'bg-card2',
-                        isToday && !done && 'ring-2 ring-lime',
+                        done ? 'bg-ok text-black' : rest ? 'bg-transparent' : miss ? 'bg-rose text-white' : 'bg-card2',
+                        isToday && 'ring-2 ring-ink',
                       )}
                     >
-                      <span className={cx('text-[10px] font-semibold uppercase', done ? 'text-black/60' : 'text-mute')}>{weekdayShort(d)}</span>
-                      <span className={cx('mt-0.5 text-[12px] font-semibold', rest ? 'text-mute/60' : done ? '' : 'text-ink')}>{rest ? 'отдых' : DAYS[di.slot as DayId].short}</span>
+                      <span className={cx('text-[10px] font-semibold uppercase', done ? 'text-black/60' : miss ? 'text-white/80' : 'text-mute')}>{weekdayShort(d)}</span>
+                      <span className={cx('mt-0.5 text-[12px] font-semibold', rest ? 'text-mute/60' : done || miss ? '' : 'text-ink')}>{rest ? 'отдых' : done ? '✓' : DAYS[di.slot as DayId].short}</span>
                     </button>
                   )
                 })}
@@ -98,7 +104,7 @@ export function Plan() {
         })}
       </div>
 
-      <Sheet open={open !== null} onClose={() => setOpen(null)} title={selPlan ? selPlan.title : 'Отдых'}>
+      <Sheet open={open !== null} onClose={() => (setOpen(null), setConfirmDel(false))} title={selPlan ? selPlan.title : 'Отдых'}>
         {sel && (
           <div className="pb-4">
             <div className="mb-3 text-[14px] text-mute">
@@ -121,9 +127,35 @@ export function Plan() {
                 </div>
                 <div className="mt-4">
                   {selDoneId ? (
-                    <Button kind="soft" className="w-full" onClick={() => nav(`/summary/${selDoneId}`)}>
-                      Открыть разбор
-                    </Button>
+                    <>
+                      <Button kind="soft" className="w-full" onClick={() => nav(`/summary/${selDoneId}`)}>
+                        Открыть разбор
+                      </Button>
+                      {!confirmDel ? (
+                        <button onClick={() => setConfirmDel(true)} className="press mt-3 w-full py-2 text-center text-[15px] font-semibold text-rose">
+                          Удалить тренировку
+                        </button>
+                      ) : (
+                        <div className="mt-3 rounded-2xl bg-card2 p-3">
+                          <div className="text-[14px]">Удалить тренировку и её подходы? Веса пересчитаются, как будто её не было.</div>
+                          <div className="mt-3 flex gap-2">
+                            <Button kind="soft" className="flex-1" onClick={() => setConfirmDel(false)}>
+                              Отмена
+                            </Button>
+                            <Button
+                              className="flex-1 !bg-rose !text-white"
+                              onClick={async () => {
+                                await deleteWorkout(selDoneId)
+                                setConfirmDel(false)
+                                setOpen(null)
+                              }}
+                            >
+                              Удалить
+                            </Button>
+                          </div>
+                        </div>
+                      )}
+                    </>
                   ) : (
                     <Button
                       className="w-full"

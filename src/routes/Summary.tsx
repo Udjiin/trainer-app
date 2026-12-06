@@ -1,6 +1,8 @@
 import { useLiveQuery } from 'dexie-react-hooks'
+import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { DAYS, EXERCISES } from '../data/program'
+import { deleteWorkout } from '../actions'
 import { db } from '../db'
 import { humanDate } from '../engine/calendar'
 import { e1rm, fmtKg } from '../engine/coach'
@@ -10,6 +12,7 @@ export function Summary() {
   const { id: idStr } = useParams()
   const id = Number(idStr)
   const nav = useNavigate()
+  const [confirmDel, setConfirmDel] = useState(false)
   const w = useLiveQuery(() => db.workouts.get(id), [id])
   const sets = useLiveQuery(() => db.sets.where('workoutId').equals(id).toArray(), [id]) ?? []
   const events = useLiveQuery(() => db.events.where('workoutId').equals(id).toArray(), [id]) ?? []
@@ -83,6 +86,29 @@ export function Summary() {
       <Button className="mt-6 w-full" onClick={() => nav('/', { replace: true })}>
         Готово
       </Button>
+      {!confirmDel ? (
+        <button onClick={() => setConfirmDel(true)} className="press mt-4 w-full py-2 text-center text-[15px] font-semibold text-rose">
+          Удалить тренировку
+        </button>
+      ) : (
+        <Card className="mt-4">
+          <div className="text-[15px]">Удалить эту тренировку и все её подходы? Веса следующих тренировок пересчитаются, как будто её не было.</div>
+          <div className="mt-3 flex gap-2">
+            <Button kind="soft" className="flex-1" onClick={() => setConfirmDel(false)}>
+              Отмена
+            </Button>
+            <Button
+              className="flex-1 !bg-rose !text-white"
+              onClick={async () => {
+                await deleteWorkout(id)
+                nav('/plan', { replace: true })
+              }}
+            >
+              Удалить
+            </Button>
+          </div>
+        </Card>
+      )}
     </div>
   )
 }

@@ -225,3 +225,24 @@ describe('v4.1: суперсеты, разгон, лёгкая трениров�
     expect(p.items[0].note).toContain('После перерыва 10 дн.: 52,5 кг вместо 60')
   })
 })
+
+describe('v4.3: плато', () => {
+  it('3 тренировки без роста → снимаем вес и разгоняемся', () => {
+    const it0 = { ...planWorkout('upperB', dayInfo('2026-12-23'), {}).items[2], rir: 2 }
+    const ctx = { week: 3, light: false }
+    const s = () => [set(70, 9, 2), set(70, 9, 2), set(70, 8, 2)]
+    let st = progressExercise(it0, s(), undefined, ctx)!.state
+    for (let i = 0; i < 2; i++) st = progressExercise(it0, s(), st, ctx)!.state
+    const d = progressExercise(it0, s(), st, ctx)!
+    expect(d.action).toBe('decrease')
+    expect(d.newKg).toBe(60)
+    expect(d.reason).toContain('Плато')
+  })
+  it('рост повторов — не плато', () => {
+    const it0 = { ...planWorkout('upperB', dayInfo('2026-12-23'), {}).items[2], rir: 2 }
+    const ctx = { week: 3, light: false }
+    let st = progressExercise(it0, [set(70, 8, 2), set(70, 8, 2), set(70, 8, 2)], undefined, ctx)!.state
+    for (let r = 9; r <= 11; r++) st = progressExercise(it0, [set(70, r, 2), set(70, r, 2), set(70, 8, 2)], st, ctx)!.state
+    expect(st.stall).toBe(0)
+  })
+})

@@ -279,6 +279,10 @@ export function progressExercise(
   // «на пределе» или недобор в базовом упражнении — копим; два раза подряд → лёгкая тренировка
   const hard = (s: SetLog) => s.reps < item.repsMin || (s.rir === 0 && item.rir !== null && item.rir > 0)
   const struggle = ex.main && sets.some(hard) ? (base.struggle ?? 0) + 1 : 0
+  // плато: тот же рабочий вес и не больше повторов, чем в прошлый раз
+  const repsNow = counted.reduce((a, s) => a + s.reps, 0)
+  const sameAsBefore = base.lastKg !== undefined && base.lastReps !== undefined && work === base.lastKg && repsNow <= base.lastReps
+  const stall = sameAsBefore && enough ? (base.stall ?? 0) + 1 : 0
   const allEasy = enough && item.rir !== null && counted.every((s) => s.rir !== null && s.rir >= item.rir! + 2 && s.reps >= item.repsMin)
 
   const out = (action: ProgressDecision['action'], newKg: number | null, reason: string, patch: Partial<ExerciseState> = {}) => ({
@@ -289,10 +293,10 @@ export function progressExercise(
     reason,
     e1rm: best,
     pr,
-    state: { ...base, weight: newKg, bestE1rm, updatedAt: Date.now(), struggle, ...patch },
+    state: { ...base, weight: newKg, bestE1rm, updatedAt: Date.now(), struggle, stall, lastKg: work, lastReps: repsNow, ...patch },
   })
 
-  if (ctx.light) return out('keep', base.weight ?? work, 'Лёгкая тренировка — веса не трогаем.', { struggle: 0 })
+  if (ctx.light) return out('keep', base.weight ?? work, 'Лёгкая тренировка — веса не трогаем.', { struggle: 0, stall: base.stall, lastKg: base.lastKg, lastReps: base.lastReps })
   if (painStop) {
     const kg = lowerKg(work, 0.2, step)
     return out('keep', kg, `Была боль 4+. Следующий раз ${kgLabel(ex, kg)}, смотрим на ощущения.`, { failStreak: 0 })
@@ -312,6 +316,10 @@ export function progressExercise(
       // разгон базовых со штангой: все подходы «легко» → сразу +2 шага (5 кг)
       if (ex.main && ex.progression === 'double' && allEasy && step > 0)
         return out('increase', work + 2 * step, `Все подходы легко. Разгоняемся: следующий раз ${kgLabel(ex, work + 2 * step)} (+${fmtKg(2 * step)} кг).`, { failStreak: 0 })
+      if (!top && stall >= 3 && work > 0 && step > 0) {
+        const kg = lowerKg(work, 0.1, step)
+        return out('decrease', kg, `Плато: 3 тренировки без роста. ${downText(ex, work, kg)} и разгоняемся заново — так ломают застой.`, { failStreak: 0, stall: 0 })
+      }
       if (top && step > 0) return out('increase', work + step, `Верх диапазона взят. Следующий раз ${kgLabel(ex, work + step)} (+${fmtKg(step)} кг), снова с низа.`, { failStreak: 0 })
       if (hit || !enough) return out('keep', work, `Держим вес, пока не возьмёшь ${item.repsMax} во всех подходах.`, { failStreak: hit ? 0 : base.failStreak })
       const fs = base.failStreak + 1

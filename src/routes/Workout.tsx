@@ -244,7 +244,7 @@ export function WorkoutScreen() {
             <div className="text-[13px] text-mute tabular">{mmss(elapsed)}</div>
           </div>
           <button onClick={() => setFinishOpen(true)} className={cx('press h-10 rounded-full px-4 text-[15px] font-semibold', allDone ? 'bg-lime text-black' : 'bg-card text-ink')}>
-            Готово
+            Завершить
           </button>
         </div>
         <div className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-card">
@@ -312,19 +312,6 @@ export function WorkoutScreen() {
             {item.kg === null && !item.exercise.bodyweight && done.length === 0 && (
               <div className="mt-2 text-[14px] text-mute">Первый раз: возьми вес, с которым сделаешь все повторы и останется ещё 2 в запасе. Дальше вес подберу сам.</div>
             )}
-            <div className="mt-3 flex gap-2">
-              <button onClick={() => setSwapOpen(true)} className="press flex h-10 items-center gap-1.5 rounded-xl bg-card px-3 text-[14px] text-mute">
-                <Icon name="swap" size={16} /> Замена
-              </button>
-              {canPostpone && (
-                <button onClick={postpone} className="press flex h-10 items-center gap-1.5 rounded-xl bg-card px-3 text-[14px] text-mute">
-                  <Icon name="timer" size={16} /> Позже
-                </button>
-              )}
-              <button onClick={skip} className="press flex h-10 items-center gap-1.5 rounded-xl bg-card px-3 text-[14px] text-mute">
-                <Icon name="skip" size={16} /> Пропуск
-              </button>
-            </div>
           </div>
 
           {/* разминочные подходы */}
@@ -418,24 +405,33 @@ export function WorkoutScreen() {
             })}
           </div>
 
-          {/* добавить / убрать подход */}
-          <div className="flex gap-2">
-            <button
-              onClick={() => changeSets(workout, item.exercise.id, -1)}
-              disabled={item.sets <= Math.max(1, done.length)}
-              className="press flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl bg-card text-[14px] text-mute disabled:opacity-30"
-            >
-              − Убрать подход
-            </button>
-            <button
-              onClick={() => {
-                if (isComplete(item) && !skipped.includes(item.exercise.id)) setIdx(cur)
-                changeSets(workout, item.exercise.id, 1)
-              }}
-              className="press flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl bg-card text-[14px] text-mute"
-            >
-              + Добавить подход
-            </button>
+          {/* второстепенные действия — под подходами, чтобы не отодвигать ввод */}
+          <div className="grid grid-cols-5 gap-1.5">
+            {[
+              { label: '−\u2009подход', icon: null, on: () => changeSets(workout, item.exercise.id, -1), off: item.sets <= Math.max(1, done.length) },
+              {
+                label: '+\u2009подход',
+                icon: null,
+                on: () => {
+                  if (isComplete(item) && !skipped.includes(item.exercise.id)) setIdx(cur)
+                  changeSets(workout, item.exercise.id, 1)
+                },
+                off: false,
+              },
+              { label: 'Замена', icon: 'swap', on: () => setSwapOpen(true), off: false },
+              { label: 'Позже', icon: 'timer', on: postpone, off: !canPostpone },
+              { label: 'Пропуск', icon: 'skip', on: skip, off: false },
+            ].map((b) => (
+              <button
+                key={b.label}
+                onClick={b.on}
+                disabled={b.off}
+                className="press flex h-14 flex-col items-center justify-center gap-0.5 rounded-xl bg-card text-[12px] text-mute disabled:opacity-30"
+              >
+                {b.icon ? <Icon name={b.icon} size={17} /> : <span className="text-[17px] leading-none text-ink">{b.label[0]}</span>}
+                {b.icon ? b.label : 'подход'}
+              </button>
+            ))}
           </div>
 
           {record && record.exId === item.exercise.id && <TrainerSays compact lines={[record.text]} />}

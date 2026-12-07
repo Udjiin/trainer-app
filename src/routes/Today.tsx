@@ -1,9 +1,10 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { useMemo, useState } from 'react'
+import { useMemo, useState, useSyncExternalStore } from 'react'
+import { getSyncStatus, onSyncStatus } from '../sync'
 import { useNavigate } from 'react-router-dom'
 import { BENCH_GOAL, COOLDOWN, DAYS, MOBILITY, NUTRITION, PHASE_NAME, START_DATE, WARMUP, cycleGoal, weekPhase, type DayId } from '../data/program'
 import { db } from '../db'
-import { dayInfo, daysBetween, getOverrides, humanDate, isoDate, planShift, weekDates, weekdayShort } from '../engine/calendar'
+import { addDays, dayInfo, daysBetween, getOverrides, humanDate, isoDate, planShift, weekDates, weekdayShort } from '../engine/calendar'
 import { applyShift, resetShift } from '../actions'
 import { fmtKg, lightReason, planWorkout } from '../engine/coach'
 import { useCycleBase, useStates, useWorkouts } from '../ui/hooks'
@@ -42,6 +43,7 @@ export function Today() {
     ? []
     : dates.filter((iso) => iso < today && !dayInfo(iso).slot.startsWith('rest') && !isDone(iso))
 
+  const sync = useSyncExternalStore(onSyncStatus, getSyncStatus)
   const shift = beforeStart || active ? null : planShift(today, dates, isDone)
   const shifted = dates.some((d) => getOverrides()[d])
 
@@ -52,6 +54,12 @@ export function Today() {
   const isFuture = sel.date > (beforeStart ? START_DATE : today)
 
   const isTraining = !sel.slot.startsWith('rest')
+  // поменять сегодняшнюю тренировку с завтрашним днём (в пределах недели)
+  const tomorrow = addDays(sel.date, 1)
+  const canSwap = !beforeStart && !active && dates.includes(tomorrow) && sel.date >= today && !isDone(sel.date) && !isDone(tomorrow)
+  const tomorrowSlot = dayInfo(tomorrow).slot
+  const swapDays = () => applyShift({ [sel.date]: tomorrowSlot, [tomorrow]: sel.slot })
+
   const todayDone = isTraining && isDone(sel.date)
   const base = useCycleBase(Math.max(1, sel.cycle))
   const lastDone = workouts.filter((w) => w.status === 'done').map((w) => w.date).sort().at(-1)
@@ -79,6 +87,11 @@ export function Today() {
         <div className="pt-3 text-[13px] font-medium uppercase tracking-wider text-mute">
           {WEEKDAY_FULL[new Date().getDay()]}, {humanDate(today)}
         </div>
+        {sync.state === 'error' && (
+          <button onClick={() => nav('/more')} className="press mt-0.5 flex items-center gap-1.5 text-[13px] text-rose">
+            <span className="h-1.5 w-1.5 rounded-full bg-rose" /> Облако не синхронизируется ›
+          </button>
+        )}
         <div className="flex items-end justify-between">
           <h1 className="text-[34px] font-bold leading-tight tracking-tight">{beforeStart ? 'Завтра старт' : 'Сегодня'}</h1>
           {!beforeStart && (
@@ -143,21 +156,34 @@ export function Today() {
         {/* основная карточка дня */}
         {isTraining && plan && !active && (
           <div className="overflow-hidden rounded-[28px] bg-gradient-to-br from-[#1f2a10] via-card to-card p-5">
-            <div className="flex items-start justify-between">
-              <div>
-                <div className="text-[13px] font-semibold uppercase tracking-wider text-lime">
-                  {beforeStart ? `Вс, ${humanDate(START_DATE)}` : !isSelToday ? `${WEEKDAY_FULL[new Date(sel.date + 'T12:00').getDay()]}, ${humanDate(sel.date)}${plan.light ? ' · разгрузка' : ''}` : plan.light ? 'Разгрузка' : 'Тренировка дня'}
-                </div>
-                <div className="mt-1 text-[30px] font-bold leading-none">{plan.title}</div>
-                <div className="mt-1 text-[16px] text-mute">{plan.subtitle}</div>
-              </div>
-              <div className="text-right text-[13px] text-mute">
-                <div className="tabular">{plan.items.reduce((a, i) => a + i.sets, 0)} подх.</div>
-                <div>60–75 мин</div>
-              </div>
+            <div className="text-[13px] font-semibold uppercase tracking-wider text-lime">
+              {beforeStart ? `Вс, ${humanDate(START_DATE)}` : !isSelToday ? `${WEEKDAY_FULL[new Date(sel.date + 'T12:00').getDay()]}, ${humanDate(sel.date)}${plan.light ? ' · разгрузка' : ''}` : plan.light ? 'Лёгкая тренировка' : 'Тренировка дня'}
+            </div>
+            <div className="mt-1 text-[30px] font-bold leading-none">{plan.title}</div>
+            <div className="mt-1.5 text-[15px] text-mute">
+              {plan.subtitle} · {plan.items.reduce((a, i) => a + i.sets, 0)} подх. · 60–75 мин
             </div>
 
-            <div className="mt-4 space-y-1.5">
+            {/* главное действие — сразу под заголовком, без прокрутки */}
+            {todayDone ? (
+              <div className="mt-4 flex items-center justify-center gap-2 rounded-2xl bg-lime/15 py-4 font-semibold text-lime">
+                <Icon name="check" /> Сделано
+              </div>
+            ) : isFuture ? (
+              <div className="mt-4 rounded-2xl bg-black/25 py-4 text-center text-[15px] text-mute">Запланировано на {humanDate(sel.date)}</div>
+            ) : (
+              <Button className="glow mt-4 w-full" onClick={() => start(sel.date, sel.slot as DayId)}>
+                <Icon name="play" size={18} /> {beforeStart ? 'Начать сейчас' : isSelToday ? 'Начать тренировку' : 'Сделать сегодня'}
+              </Button>
+            )}
+            {canSwap && (
+              <button onClick={swapDays} className="press mt-2 flex w-full items-center justify-center gap-1.5 py-1.5 text-[14px] text-mute">
+                <Icon name="swap" size={15} />
+                {tomorrowSlot.startsWith('rest') ? 'Перенести на завтра' : `Поменять с завтра · ${DAYS[tomorrowSlot as DayId].title}`}
+              </button>
+            )}
+
+            <div className="mt-3 space-y-1.5">
               {plan.items.map((it) => (
                 <button
                   key={it.exercise.id}
@@ -175,19 +201,6 @@ export function Today() {
               <div className="pt-1 text-center text-[12px] text-mute">Нажми на упражнение — покажу, как делать</div>
             </div>
 
-            {todayDone ? (
-              <div className="mt-4 flex items-center justify-center gap-2 rounded-2xl bg-lime/15 py-4 font-semibold text-lime">
-                <Icon name="check" /> Сделано
-              </div>
-            ) : isFuture ? (
-              <div className="mt-4 rounded-2xl bg-black/25 py-4 text-center text-[15px] text-mute">
-                Запланировано на {humanDate(sel.date)}
-              </div>
-            ) : (
-              <Button className="glow mt-4 w-full" onClick={() => start(sel.date, sel.slot as DayId)}>
-                <Icon name="play" size={18} /> {beforeStart ? 'Начать сейчас' : isSelToday ? 'Начать тренировку' : 'Сделать сегодня'}
-              </Button>
-            )}
             <details className="mt-3 text-[14px] text-mute">
               <summary className="cursor-pointer list-none text-center">Разминка 8 минут ▾</summary>
               <ul className="mt-2 space-y-1">

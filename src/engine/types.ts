@@ -56,6 +56,10 @@ export interface ExerciseState {
   updatedAt?: number
   /** сколько тренировок подряд базовое упражнение шло на пределе / с недобором */
   struggle?: number
+  /** плато: тренировок подряд без роста веса и повторов; и последний результат для сравнения */
+  stall?: number
+  lastKg?: number
+  lastReps?: number
 }
 
 export interface BodyMetric {

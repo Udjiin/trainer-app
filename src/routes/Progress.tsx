@@ -60,7 +60,7 @@ export function Progress() {
   const weeksSpan = lastBody && firstBody ? Math.max(1, (lastBody.t - firstBody.t) / (7 * 86_400_000)) : 1
   const rate = lastBody && firstBody && bodyData.length > 3 ? (lastBody.avg - firstBody.avg) / weeksSpan : null
 
-  const mainLifts = ['bench', 'pauseBench', 'closeGrip', 'squat', 'rdl', 'hipThrust']
+  const mainLifts = ['bench', 'pauseBench', 'closeGrip', 'squat', 'rdl']
   const withData = new Set(sets.map((s) => s.exerciseId))
   const liftList = [...mainLifts, ...Object.keys(EXERCISES).filter((id) => !mainLifts.includes(id) && withData.has(id))]
 

@@ -131,6 +131,7 @@ export function More() {
           </Card>
         )}
 
+        <div className="-mb-1 px-1 pt-2 text-[13px] font-semibold uppercase tracking-wider text-mute">Справка</div>
         <Card className="!p-0 divide-y divide-line overflow-hidden">
           <Row icon="timer" title="Напоминания в календарь" sub="Все тренировки цикла в Календарь iPhone" onClick={() => setPanel('calendar')} tone="text-sky" />
           <Row icon="shield" title="Техника" sub="Чек-листы: присед, румынская тяга" onClick={() => setPanel('technique')} tone="text-lime" />
@@ -139,8 +140,10 @@ export function More() {
           <Row icon="info" title="Правила тренера" sub="Как Trainer меняет веса" onClick={() => setPanel('rules')} />
         </Card>
 
+        <div className="-mb-1 px-1 pt-2 text-[13px] font-semibold uppercase tracking-wider text-mute">Зал</div>
         <DbStepCard />
 
+        <div className="-mb-1 px-1 pt-2 text-[13px] font-semibold uppercase tracking-wider text-mute">Данные</div>
         <SyncCard />
 
         <Card className="!p-0 overflow-hidden">
@@ -179,7 +182,10 @@ export function More() {
         </Card>
 
 
-        <Card>
+        <button onClick={() => void hardRefresh()} className="press w-full py-2 text-center text-[14px] font-semibold text-sky">
+          Обновить приложение до последней версии
+        </button>
+        <Card className="!bg-transparent">
           {!confirmWipe ? (
             <button onClick={() => setConfirmWipe(true)} className="press w-full text-center text-[15px] font-semibold text-rose">
               Стереть все данные
@@ -205,10 +211,7 @@ export function More() {
             </div>
           )}
         </Card>
-        <button onClick={() => void hardRefresh()} className="press w-full py-2 text-center text-[14px] font-semibold text-sky">
-          Обновить приложение до последней версии
-        </button>
-        <div className="pb-2 text-center text-[12px] text-mute">Trainer · версия 3 · сборка {__BUILD__}</div>
+        <div className="pb-2 text-center text-[12px] text-mute">Trainer · версия 4 · сборка {__BUILD__}</div>
       </div>
 
       <Sheet open={panel === 'install'} onClose={() => setPanel(null)} title="Установка на iPhone">
@@ -283,6 +286,7 @@ export function More() {
           <li><b>Суперсеты:</b> разгибание + сгибание ног, бицепс + французский жим: подход одного, сразу подход другого, потом отдых.</li>
           <li><b>Лёгкая тренировка:</b> если базовое упражнение дня два раза подряд шло на пределе или с недобором.</li>
           <li><b>Перерыв 8+ дней:</b> на первой тренировке веса примерно на 10% ниже, тренер пишет точные кг.</li>
+          <li><b>Плато:</b> 3 тренировки подряд без роста веса и повторов — вес на ~10% ниже и разгон заново.</li>
           <li><b>Подтягивания:</b> до 10 повторов, потом +2,5 кг.</li>
           <li><b>Оценка подхода:</b> «легко» — больше повторов (вес вырастет в следующий раз), «на пределе» или недобор — снимаем на один шаг (≈5%), тренер пишет точный вес в кг. «Болит» на экране отдыха: немного — замена и вес ниже, сильно — упражнение заканчиваем.</li>
           <li><b>Боль:</b> 4–6 — замена упражнения и вес примерно на 20% ниже (в кг). 7+ — стоп.</li>
@@ -305,8 +309,8 @@ function DbStepCard() {
   const [step, setStep] = useState(getDbStep())
   return (
     <Card>
-      <div className="text-[13px] font-semibold uppercase tracking-wider text-mute">Гантели в твоём зале</div>
-      <div className="mt-1 text-[13px] text-mute">Шаг между гантелями после 10 кг. Тренер будет советовать только такие веса.</div>
+      <div className="text-[16px] font-semibold">Шаг гантелей</div>
+      <div className="mt-0.5 text-[13px] text-mute">После 10 кг. Тренер советует только такие веса.</div>
       <div className="mt-3">
         <Chips
           options={[2, 2.5]}

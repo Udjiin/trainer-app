@@ -84,6 +84,8 @@ export function Stepper({
   unit?: string
   big?: boolean
 }) {
+  // пока поле в фокусе — показываем то, что набрано (чтобы можно было ввести «62,5»)
+  const [draft, setDraft] = useState<string | null>(null)
   const dec = () => onChange(Math.max(min, Math.round((value - step) * 100) / 100))
   const inc = () => onChange(Math.round((value + step) * 100) / 100)
   return (
@@ -96,11 +98,21 @@ export function Stepper({
         <div className="tabular min-w-0 flex-1 text-center">
           <input
             inputMode="decimal"
-            value={fmtKg(value)}
-            onChange={(e) => {
-              const n = Number(e.target.value.replace(',', '.'))
-              if (!Number.isNaN(n)) onChange(n)
+            enterKeyHint="done"
+            value={draft ?? fmtKg(value)}
+            onFocus={(e) => {
+              setDraft(fmtKg(value))
+              const el = e.currentTarget
+              setTimeout(() => el.select(), 0)
             }}
+            onChange={(e) => {
+              const t = e.target.value.replace(/[^\d.,]/g, '')
+              setDraft(t)
+              const n = Number(t.replace(',', '.'))
+              if (t !== '' && !Number.isNaN(n)) onChange(n)
+            }}
+            onBlur={() => setDraft(null)}
+            onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
             className={cx('w-full min-w-0 bg-transparent text-center font-bold outline-none', fmtKg(value).length >= 5 ? 'text-[22px]' : fmtKg(value).length === 4 ? 'text-[26px]' : big ? 'text-[34px]' : 'text-[28px]')}
           />
           {unit && <div className="-mt-1 text-[11px] text-mute">{unit}</div>}

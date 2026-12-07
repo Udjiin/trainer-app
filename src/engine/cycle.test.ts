@@ -25,3 +25,22 @@ describe('мезоциклы', () => {
     expect(p.items[1].sets).toBe(3)
   })
 })
+
+import { planShift, setOverrides, weekDates as wd, dayInfo as di } from './calendar'
+describe('сдвиг недели после пропуска', () => {
+  it('пропущено вс → с пн: жим, ноги, отдых, объём, ноги, руки', () => {
+    setOverrides({})
+    const r = planShift('2026-12-07', wd(1), () => false)!
+    expect(r.dropped).toEqual([])
+    expect(['2026-12-06', '2026-12-07', '2026-12-08', '2026-12-09', '2026-12-10', '2026-12-11', '2026-12-12'].map((d) => r.assign[d])).toEqual(['rest', 'upperA', 'lowerA', 'rest', 'upperB', 'lowerB', 'upperC'])
+    setOverrides(r.assign)
+    expect(di('2026-12-08').slot).toBe('lowerA')
+    setOverrides({})
+  })
+  it('не влезает → выпадают «руки»', () => {
+    const r = planShift('2026-12-10', wd(1), () => false)!
+    expect(r.dropped).toContain('upperC')
+    const slots = Object.values(r.assign)
+    for (let i = 1; i < slots.length; i++) expect(slots[i - 1].startsWith('lower') && slots[i].startsWith('lower')).toBe(false)
+  })
+})

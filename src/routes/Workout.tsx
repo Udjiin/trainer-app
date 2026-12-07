@@ -5,7 +5,7 @@ import { cancelWorkout, changeSets, deleteSet, finishWorkout, logSet, planFor, u
 import { HOWTO } from '../data/howto'
 import { SUBSTITUTES } from '../data/program'
 import { db } from '../db'
-import { adviseNextSet, fmtKg, kgLabel, stepFor, type Advice, type PlannedItem } from '../engine/coach'
+import { adviseNextSet, e1rm, fmtKg, kgLabel, stepFor, type Advice, type PlannedItem } from '../engine/coach'
 import type { SetLog } from '../engine/types'
 import { beep, unlockAudio, useNow, useStates, useWakeLock } from '../ui/hooks'
 import { ExercisePhotos, ExerciseSheet } from '../ui/ExerciseSheet'
@@ -41,6 +41,16 @@ export function WorkoutScreen() {
   const [finishOpen, setFinishOpen] = useState(false)
   const [swapOpen, setSwapOpen] = useState(false)
   const [howOpen, setHowOpen] = useState(false)
+  const [editing, setEditing] = useState<SetLog | null>(null)
+  const [record, setRecord] = useState<{ exId: string; text: string } | null>(null)
+  // отметки разминочных подходов: «exId:index»
+  const [wuDone, setWuDone] = useState<string[]>(() => JSON.parse(localStorage.getItem(`wu-${id}`) ?? '[]'))
+  const toggleWu = (k: string) =>
+    setWuDone((cur) => {
+      const next = cur.includes(k) ? cur.filter((x) => x !== k) : [...cur, k]
+      localStorage.setItem(`wu-${id}`, JSON.stringify(next))
+      return next
+    })
   const beeped = useRef(false)
 
   const byEx = useMemo(() => {
@@ -73,7 +83,8 @@ export function WorkoutScreen() {
     if (!rows.length) return null
     const lastW = rows.reduce((a, b) => (b.at > a.at ? b : a)).workoutId
     const w = await db.workouts.get(lastW)
-    return { date: w?.date, sets: rows.filter((s) => s.workoutId === lastW).sort((a, b) => a.at - b.at) }
+    const allBest = Math.max(0, ...rows.filter((s) => s.weight > 0).map((s) => e1rm(s.weight, s.reps)))
+    return { date: w?.date, sets: rows.filter((s) => s.workoutId === lastW).sort((a, b) => a.at - b.at), allBest }
   }, [exId, id])
 
   // поля ввода
@@ -123,7 +134,7 @@ export function WorkoutScreen() {
   const exName = (it: PlannedItem) => workout.swaps[it.exercise.id] ?? it.exercise.short ?? it.exercise.name
   const unit = item?.exercise.unit === 'm' ? 'метры' : item?.exercise.unit === 's' ? 'секунды' : 'повторы'
 
-  const record = async () => {
+  const recordSet = async () => {
     if (!item) return
     unlockAudio()
     const s: Omit<SetLog, 'id' | 'at'> = {
@@ -135,8 +146,14 @@ export function WorkoutScreen() {
       rir: item.rir,
       pain: 0,
     }
+    // рекорд: лучший подход за всё время по оценке силы (сравниваем с прошлыми тренировками и этой)
+    const pastBest = Math.max(states[item.exercise.id]?.bestE1rm ?? 0, ...(prev?.allBest !== undefined ? [prev.allBest] : []), ...done.map((d) => e1rm(d.weight, d.reps)))
+    const now1 = e1rm(kg, reps)
     const setId = (await logSet(s)) as number
     navigator.vibrate?.(30)
+    if (pastBest > 0 && now1 > pastBest + 0.01)
+      setRecord({ exId: item.exercise.id, text: `Рекорд! ${kgLabel(item.exercise, kg)} × ${reps} — лучший подход в «${exName(item)}» за всё время.` })
+    else setRecord(null)
     setLastLogged({ id: setId, item, set: { ...s, id: setId, at: Date.now() }, feel: 'ok' })
     const adv = adviseNextSet(item, { ...s, at: Date.now() })
     setAdvice((a) => ({ ...a, [item.exercise.id]: adv }))
@@ -310,6 +327,25 @@ export function WorkoutScreen() {
             </div>
           </div>
 
+          {/* разминочные подходы */}
+          {item.warmup && done.length === 0 && (
+            <div>
+              <div className="mb-1.5 px-1 text-[13px] font-semibold uppercase tracking-wider text-mute">Разминка</div>
+              <div className="flex gap-1.5">
+                {item.warmup.map((w, i) => {
+                  const k = `${item.exercise.id}:${i}`
+                  const on = wuDone.includes(k)
+                  return (
+                    <button key={k} onClick={() => toggleWu(k)} className={cx('press flex h-11 flex-1 items-center justify-center gap-1 rounded-xl text-[14px] tabular', on ? 'bg-lime/15 text-lime' : 'bg-card text-ink')}>
+                      {on && <Icon name="check" size={14} />}
+                      {w}
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+          )}
+
           {/* подходы: план и факт */}
           <div className="space-y-1.5">
             {Array.from({ length: Math.max(item.sets, done.length) }, (_, i) => {
@@ -339,7 +375,7 @@ export function WorkoutScreen() {
                       )}
                       <Stepper label={unit} value={reps} step={item.exercise.unit === 'm' || item.exercise.unit === 's' ? 5 : 1} onChange={setReps} />
                     </div>
-                    <Button className="glow mt-2.5 w-full text-[18px]" onClick={record} disabled={reps <= 0}>
+                    <Button className="glow mt-2.5 w-full text-[18px]" onClick={recordSet} disabled={reps <= 0}>
                       <Icon name="check" size={20} /> Готово
                     </Button>
                   </div>
@@ -348,7 +384,8 @@ export function WorkoutScreen() {
               return (
                 <div
                   key={i}
-                  className={cx('flex items-center justify-between rounded-2xl px-4 py-3', s ? 'bg-card' : 'bg-card/50')}
+                  onClick={() => s && setEditing(s)}
+                  className={cx('flex items-center justify-between rounded-2xl px-4 py-3', s ? 'press bg-card' : 'bg-card/50')}
                 >
                   <div className="flex items-center gap-3">
                     <span className={cx('flex h-7 w-7 items-center justify-center rounded-full text-[13px] font-bold', s ? 'bg-lime text-black' : 'bg-card2 text-mute')}>
@@ -365,7 +402,10 @@ export function WorkoutScreen() {
                         return f && f !== 'ok' ? <span className={cx('text-[13px]', f === 'hard' ? 'text-ember' : 'text-sky')}>{FEEL_LABEL[f].toLowerCase()}</span> : null
                       })()}
                       <button
-                        onClick={() => s.id && confirm('Удалить подход?') && deleteSet(s.id)}
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          if (s.id && confirm('Удалить подход?')) deleteSet(s.id)
+                        }}
                         className="press -mr-2 flex h-8 w-8 items-center justify-center text-mute"
                         aria-label="удалить"
                       >
@@ -398,6 +438,7 @@ export function WorkoutScreen() {
             </button>
           </div>
 
+          {record && record.exId === item.exercise.id && <TrainerSays compact lines={[record.text]} />}
           {curAdvice && curAdvice.kind !== 'ok' && <TrainerSays compact lines={[curAdvice.text]} />}
 
           {isComplete(item) && (
@@ -431,6 +472,7 @@ export function WorkoutScreen() {
               </div>
             </div>
           )}
+          {record && <div className="mt-6 rounded-2xl bg-lime/15 px-4 py-2.5 text-center text-[15px] font-semibold text-lime">🏆 {record.text}</div>}
           {lastLogged && lastLogged.item.rir !== null && (
             <div className="mt-8 w-full max-w-sm">
               <div className="mb-2 text-center text-[13px] uppercase tracking-wider text-mute">Как зашёл подход?</div>
@@ -511,6 +553,8 @@ export function WorkoutScreen() {
         </Sheet>
       )}
 
+      <EditSetSheet set={editing} item={items.find((it) => it.exercise.id === editing?.exerciseId)} onClose={() => setEditing(null)} />
+
       {item && <ExerciseSheet id={howOpen ? item.exercise.id : null} swapName={swapName} onClose={() => setHowOpen(false)} />}
     </div>
   )
@@ -539,6 +583,40 @@ function FinishSheet({ open, onClose, onFinish, onCancel, incomplete }: { open: 
           Удалить тренировку без сохранения
         </button>
       </div>
+    </Sheet>
+  )
+}
+
+function EditSetSheet({ set, item, onClose }: { set: SetLog | null; item?: PlannedItem; onClose: () => void }) {
+  const [kg, setKg] = useState(0)
+  const [reps, setReps] = useState(0)
+  useEffect(() => {
+    if (set) {
+      setKg(set.weight)
+      setReps(set.reps)
+    }
+  }, [set])
+  const ex = item?.exercise
+  return (
+    <Sheet open={!!set} onClose={onClose} title={set ? `Исправить подход ${set.setIndex + 1}` : ''}>
+      {set && ex && (
+        <div className="space-y-3 pb-2">
+          <div className="flex gap-2">
+            {!(ex.bodyweight && !ex.stepKg) && <Stepper label={ex.bodyweight ? 'доп. кг' : ex.dumbbellPair ? 'кг (гантель)' : 'кг'} value={kg} step={stepFor(ex, kg)} onChange={setKg} />}
+            <Stepper label={ex.unit === 's' ? 'секунды' : ex.unit === 'm' ? 'метры' : 'повторы'} value={reps} step={1} onChange={setReps} />
+          </div>
+          <Button
+            className="w-full"
+            disabled={reps <= 0}
+            onClick={async () => {
+              await db.sets.update(set.id!, { weight: kg, reps })
+              onClose()
+            }}
+          >
+            Сохранить
+          </Button>
+        </div>
+      )}
     </Sheet>
   )
 }

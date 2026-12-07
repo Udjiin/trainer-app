@@ -51,7 +51,7 @@ describe('planWorkout', () => {
     const p = planWorkout('upperA', dayInfo('2026-12-06'), {})
     expect(p.items[0]).toMatchObject({ sets: 3, repsMin: 6, repsMax: 6, kg: 55 })
     expect(p.items[1].sets).toBe(2)
-    expect(p.items[0].note).toContain('Разминка')
+    expect(p.items[0].warmup).toEqual(['20 кг × 10', '37,5 кг × 5', '47,5 кг × 3'])
   })
   it('вкатывание: присед 3 подхода, остальное 2', () => {
     const p = planWorkout('lowerA', dayInfo('2026-12-07'), {})

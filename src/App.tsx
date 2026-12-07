@@ -1,6 +1,9 @@
+import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect } from 'react'
 import { BrowserRouter, NavLink, Route, Routes, useLocation } from 'react-router-dom'
-import { requestPersist } from './db'
+import { db, requestPersist } from './db'
+import { setOverrides } from './engine/calendar'
+import type { SlotId } from './data/program'
 import { startSync } from './sync'
 import { More } from './routes/More'
 import { Plan } from './routes/Plan'
@@ -52,6 +55,10 @@ export default function App() {
     requestPersist().catch(() => {})
     startSync()
   }, [])
+  // перенос дней недели (хранится в meta и синхронизируется вместе с базой)
+  const schedule = useLiveQuery(async () => ((await db.meta.get('schedule'))?.value as Record<string, SlotId> | undefined) ?? {}, [])
+  if (schedule === undefined) return null
+  setOverrides(schedule)
   return (
     <BrowserRouter>
       <ScrollToTop />

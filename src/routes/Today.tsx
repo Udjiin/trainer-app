@@ -3,7 +3,8 @@ import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { BENCH_GOAL, COOLDOWN, DAYS, MOBILITY, NUTRITION, PHASE_NAME, START_DATE, WARMUP, cycleGoal, weekPhase, type DayId } from '../data/program'
 import { db } from '../db'
-import { dayInfo, daysBetween, humanDate, isoDate, weekDates, weekdayShort } from '../engine/calendar'
+import { dayInfo, daysBetween, getOverrides, humanDate, isoDate, planShift, weekDates, weekdayShort } from '../engine/calendar'
+import { applyShift, resetShift } from '../actions'
 import { fmtKg, lightReason, planWorkout } from '../engine/coach'
 import { useCycleBase, useStates, useWorkouts } from '../ui/hooks'
 import { ExerciseSheet, ExerciseThumb } from '../ui/ExerciseSheet'
@@ -40,6 +41,9 @@ export function Today() {
   const missed = beforeStart
     ? []
     : dates.filter((iso) => iso < today && !dayInfo(iso).slot.startsWith('rest') && !isDone(iso))
+
+  const shift = beforeStart || active ? null : planShift(today, dates, isDone)
+  const shifted = dates.some((d) => getOverrides()[d])
 
   // выбранный в полоске недели день (по умолчанию — сегодня)
   const [selIso, setSelIso] = useState<string | null>(null)
@@ -235,7 +239,34 @@ export function Today() {
                 )
               })}
             </div>
+            {shift && (
+              <div className="mt-4 border-t border-line pt-3">
+                <div className="text-[14px] text-mute">Или сдвинуть неделю, чтобы ничего не потерять:</div>
+                <div className="mt-2 space-y-1 text-[14px]">
+                  {Object.entries(shift.assign)
+                    .filter(([d]) => d >= today)
+                    .sort()
+                    .map(([d, sl]) => (
+                      <div key={d} className="flex justify-between">
+                        <span className="text-mute">{weekdayShort(d)}, {humanDate(d)}</span>
+                        <span className={sl.startsWith('rest') ? 'text-mute' : 'font-semibold'}>{sl.startsWith('rest') ? 'отдых' : DAYS[sl as DayId].title}</span>
+                      </div>
+                    ))}
+                </div>
+                {shift.dropped.length > 0 && (
+                  <div className="mt-2 text-[13px] text-ember">Не влезает в неделю: {shift.dropped.map((x) => DAYS[x as DayId].title).join(', ')}.</div>
+                )}
+                <Button className="mt-3 w-full" onClick={() => applyShift(shift.assign)}>
+                  Сдвинуть неделю
+                </Button>
+              </div>
+            )}
           </Card>
+        )}
+        {shifted && !missed.length && (
+          <button onClick={() => resetShift(dates)} className="press w-full py-1 text-center text-[13px] text-mute">
+            Неделя сдвинута · вернуть как было
+          </button>
         )}
 
         <Card onClick={() => setFoodOpen(true)}>

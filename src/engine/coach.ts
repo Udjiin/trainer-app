@@ -4,7 +4,7 @@ import {
   EXERCISES,
   WEEK_RIR,
   weekPhase,
-  warmupSets,
+  warmupList,
   type Phase,
   type DayId,
   type Exercise,
@@ -77,6 +77,8 @@ export interface PlannedItem {
   baseSets?: number
   /** метка суперсета */
   superset?: string
+  /** разминочные подходы (для базовых со штангой) */
+  warmup?: string[]
 }
 
 export interface PlannedWorkout {
@@ -174,9 +176,8 @@ export function planWorkout(
       const mate = day.items.find((o) => o.superset === pr.superset && o.exerciseId !== pr.exerciseId)
       if (mate) notes.unshift(`Суперсет с «${EXERCISES[mate.exerciseId].short ?? EXERCISES[mate.exerciseId].name}»: подход здесь, сразу подход там, потом отдых`)
     }
-    const wu = warmupSets(kg, !!ex.main)
-    if (wu) notes.unshift(wu)
-    return { exercise: ex, sets, baseSets: sets, repsMin, repsMax, rir, restSec: pr.restSec, kg, note: notes.join('. ') || undefined, superset: pr.superset }
+    const warmup = warmupList(kg, !!ex.main) ?? undefined
+    return { exercise: ex, sets, baseSets: sets, repsMin, repsMax, rir, restSec: pr.restSec, kg, note: notes.join('. ') || undefined, superset: pr.superset, warmup }
   })
 
   return { dayId, title: day.title, subtitle: day.subtitle, week, light, test: false, items }

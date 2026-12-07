@@ -311,12 +311,17 @@ export const WARMUP: Record<'upper' | 'lower', string[]> = {
 
 export const COOLDOWN: string[] = ['Вис на турнике 30 с', 'Растяжка бедра у стены (couch stretch) 45 с на сторону', 'Растяжка груди у стены 30 с на сторону', 'Спокойное дыхание лёжа 1 мин']
 
-/** Разминочные подходы: штанга — 3 до ~85% рабочего, остальное — 1–2 лёгких. */
-export function warmupSets(kg: number | null, main: boolean): string | null {
+/** Разминочные подходы для штанги: 3 до ~85% рабочего. Строки вида «27,5 кг × 5». */
+export function warmupList(kg: number | null, main: boolean): string[] | null {
   if (!main || !kg || kg < 30) return null
-  const r = (x: number) => Math.max(20, Math.round(x / 2.5) * 2.5)
-  const w = [`20 × 10`, `${r(kg * 0.7)} × 5`, `${r(kg * 0.85)} × 3`]
-  return `Разминка: ${w.join(', ').replace(/\./g, ',')}, затем рабочие`
+  const r = (x: number) => String(Math.max(20, Math.round(x / 2.5) * 2.5)).replace('.', ',')
+  return [`20 кг × 10`, `${r(kg * 0.7)} кг × 5`, `${r(kg * 0.85)} кг × 3`]
+}
+
+/** Разминочные подходы одной строкой. */
+export function warmupSets(kg: number | null, main: boolean): string | null {
+  const w = warmupList(kg, main)
+  return w ? `Разминка: ${w.join(', ')}, затем рабочие` : null
 }
 
 export const NUTRITION = {

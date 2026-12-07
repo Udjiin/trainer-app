@@ -6,6 +6,7 @@ import { deleteWorkout } from '../actions'
 import { db } from '../db'
 import { humanDate } from '../engine/calendar'
 import { e1rm, fmtKg } from '../engine/coach'
+import type { SetLog } from '../engine/types'
 import { Button, Card, Icon, Pill, TrainerSays, cx } from '../ui/kit'
 
 export function Summary() {
@@ -16,6 +17,23 @@ export function Summary() {
   const w = useLiveQuery(() => db.workouts.get(id), [id])
   const sets = useLiveQuery(() => db.sets.where('workoutId').equals(id).toArray(), [id]) ?? []
   const events = useLiveQuery(() => db.events.where('workoutId').equals(id).toArray(), [id]) ?? []
+  // «было и стало»: по каждому упражнению — прошлый раз против сегодня
+  const compare = useLiveQuery(async () => {
+    const cur = await db.workouts.get(id)
+    if (!cur) return []
+    const mine = (await db.sets.where('workoutId').equals(id).sortBy('at')) as SetLog[]
+    const exIds = [...new Set(mine.map((x) => x.exerciseId))]
+    const earlier = new Set((await db.workouts.where('status').equals('done').toArray()).filter((x) => x.startedAt < cur.startedAt).map((x) => x.id))
+    return Promise.all(
+      exIds.map(async (ex) => {
+        const now = mine.filter((x) => x.exerciseId === ex)
+        const all = (await db.sets.where('exerciseId').equals(ex).toArray()).filter((x) => earlier.has(x.workoutId))
+        if (!all.length) return { ex, now, before: [] as SetLog[] }
+        const lastW = all.reduce((a, b) => (b.at > a.at ? b : a)).workoutId
+        return { ex, now, before: all.filter((x) => x.workoutId === lastW).sort((a, b) => a.at - b.at) }
+      }),
+    )
+  }, [id])
   if (!w) return <div className="p-8 text-center text-mute">Загрузка…</div>
 
   const mins = w.finishedAt ? Math.round((w.finishedAt - w.startedAt) / 60000) : 0
@@ -56,6 +74,28 @@ export function Summary() {
       )}
 
       <div className="mt-5">{w.verdict && <TrainerSays lines={w.verdict} />}</div>
+
+      {compare && compare.some((c) => c.before.length) && (
+        <div className="mt-5">
+          <h2 className="mb-2 px-1 text-[13px] font-semibold uppercase tracking-wider text-mute">Было и стало</h2>
+          <div className="space-y-1.5">
+            {compare.map((c) => {
+              const d = diffText(c.before, c.now)
+              return (
+                <Card key={c.ex} className="py-3">
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="min-w-0 truncate font-medium">{EXERCISES[c.ex]?.short ?? EXERCISES[c.ex]?.name}</span>
+                    {d && <span className={cx('shrink-0 text-[14px] font-bold tabular', d.tone)}>{d.text}</span>}
+                  </div>
+                  <div className="mt-1 text-[13px] tabular text-mute">
+                    {c.before.length ? <>{setsLine(c.before)} → <span className="text-ink">{setsLine(c.now)}</span></> : <>первый раз: <span className="text-ink">{setsLine(c.now)}</span></>}
+                  </div>
+                </Card>
+              )
+            })}
+          </div>
+        </div>
+      )}
 
       {events.length > 0 && (
         <div className="mt-5">
@@ -111,4 +151,28 @@ export function Summary() {
       )}
     </div>
   )
+}
+
+/** «40 × 8, 8, 7» или «40×8, 42,5×6», если вес менялся */
+function setsLine(sets: SetLog[]): string {
+  if (!sets.length) return '—'
+  const same = sets.every((x) => x.weight === sets[0].weight)
+  if (same) return `${sets[0].weight ? `${fmtKg(sets[0].weight)} кг` : 'свой вес'} × ${sets.map((x) => x.reps).join(', ')}`
+  return sets.map((x) => `${fmtKg(x.weight)}×${x.reps}`).join(', ')
+}
+
+/** Главное изменение: вес рабочего подхода, иначе сумма повторов. */
+function diffText(before: SetLog[], now: SetLog[]): { text: string; tone: string } | null {
+  if (!before.length || !now.length) return null
+  const top = (xs: SetLog[]) => Math.max(...xs.map((x) => x.weight))
+  const dw = Math.round((top(now) - top(before)) * 100) / 100
+  if (dw !== 0) return { text: `${dw > 0 ? '+' : '−'}${fmtKg(Math.abs(dw))} кг`, tone: dw > 0 ? 'text-lime' : 'text-ember' }
+  // сравниваем одинаковое число подходов, чтобы пропущенный подход не выглядел как откат
+  const n0 = Math.min(before.length, now.length)
+  const reps = (xs: SetLog[]) => xs.slice(0, n0).reduce((a, x) => a + x.reps, 0)
+  const dr = reps(now) - reps(before)
+  if (dr === 0) return { text: 'так же', tone: 'text-mute' }
+  const n = Math.abs(dr)
+  const word = n % 10 === 1 && n % 100 !== 11 ? 'повтор' : [2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100) ? 'повтора' : 'повторов'
+  return { text: `${dr > 0 ? '+' : '−'}${n} ${word}`, tone: dr > 0 ? 'text-lime' : 'text-ember' }
 }

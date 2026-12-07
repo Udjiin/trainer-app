@@ -1,4 +1,4 @@
-import { DELOAD_WEEKS, START_E1RM, type DayId } from './data/program'
+import { DELOAD_WEEKS, START_E1RM, type DayId, type SlotId } from './data/program'
 import { db, getMeta, setMeta } from './db'
 import { dayInfo, daysBetween, isoDate } from './engine/calendar'
 import { lightReason, planWorkout, progressExercise, verdict, type PlannedWorkout } from './engine/coach'
@@ -167,4 +167,17 @@ export async function saveBody(date: string, weightKg?: number, waistCm?: number
 
 export async function markBackup() {
   await setMeta('lastBackup', new Date().toISOString())
+}
+
+/** Применить сдвиг недели: новые назначения дней добавляются к уже сохранённым. */
+export async function applyShift(assign: Record<string, SlotId>) {
+  const cur = await getMeta<Record<string, SlotId>>('schedule', {})
+  await setMeta('schedule', { ...cur, ...assign })
+}
+
+/** Вернуть обычное расписание для этих дат. */
+export async function resetShift(dates: string[]) {
+  const cur = { ...(await getMeta<Record<string, SlotId>>('schedule', {})) }
+  for (const d of dates) delete cur[d]
+  await setMeta('schedule', cur)
 }

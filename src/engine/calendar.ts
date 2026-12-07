@@ -38,13 +38,81 @@ export interface DayInfo {
   started: boolean
 }
 
+// ---------- перенос дней (сдвиг недели после пропуска) ----------
+
+/** Дата → что в этот день вместо обычного расписания. Загружается из meta 'schedule' при старте. */
+let overrides: Record<string, SlotId> = {}
+export function setOverrides(o: Record<string, SlotId> | null | undefined) {
+  overrides = o ?? {}
+}
+export function getOverrides() {
+  return overrides
+}
+
+export function baseSlot(date: string, start: string = START_DATE): SlotId {
+  const offset = daysBetween(start, date)
+  return WEEK_SLOTS[((offset % 7) + 7) % 7]
+}
+
+const PRIORITY: SlotId[] = ['upperA', 'lowerA', 'upperB', 'lowerB', 'upperC']
+const isLegs = (s: SlotId) => s === 'lowerA' || s === 'lowerB'
+
+/**
+ * Сдвиг недели: пропущенные тренировки (до сегодня, не сделаны) и оставшиеся (с сегодня до конца недели)
+ * раскладываются заново с сегодняшнего дня. Без двух дней ног подряд и без трёх тренировок подряд, если есть запас.
+ * Если не влезает — выпадают наименее важные (сначала «руки и осанка»).
+ * Возвращает новые назначения по датам и список выпавших.
+ */
+export function planShift(today: string, weekDays: string[], isDone: (iso: string) => boolean): { assign: Record<string, SlotId>; dropped: SlotId[] } | null {
+  const slotOf = (iso: string) => overrides[iso] ?? baseSlot(iso)
+  const isTrain = (s: SlotId) => !s.startsWith('rest')
+  const missedDays = weekDays.filter((d) => d < today && isTrain(slotOf(d)) && !isDone(d))
+  if (!missedDays.length) return null
+  const ahead = weekDays.filter((d) => d >= today && !isDone(d))
+  let work: SlotId[] = [...missedDays, ...ahead.filter((d) => isTrain(slotOf(d)))].map(slotOf)
+  // порядок по программе
+  work.sort((a, b) => PRIORITY.indexOf(a) - PRIORITY.indexOf(b))
+  const dropped: SlotId[] = []
+  while (work.length > ahead.length) {
+    const worst = [...work].sort((a, b) => PRIORITY.indexOf(b) - PRIORITY.indexOf(a))[0]
+    work = work.filter((w) => w !== worst)
+    dropped.push(worst)
+  }
+  const assign: Record<string, SlotId> = {}
+  for (const d of missedDays) assign[d] = 'rest'
+  if (!ahead.length) return null
+  const prevDay = addDays(ahead[0], -1)
+  let prev: SlotId | null = weekDays.includes(prevDay) && isDone(prevDay) ? slotOf(prevDay) : null
+  let streak = prev && isTrain(prev) ? 1 : 0
+  const queue = [...work]
+  ahead.forEach((d, i) => {
+    const daysLeft = ahead.length - i
+    let pick: SlotId | null = null
+    if (queue.length) {
+      const slack = daysLeft > queue.length
+      // не ставим ноги после ног: берём следующую тренировку верха, если есть
+      let idx = 0
+      if (prev && isLegs(prev) && isLegs(queue[0])) {
+        const up = queue.findIndex((q) => !isLegs(q))
+        if (up >= 0) idx = up
+        else if (slack) idx = -1
+      }
+      if (idx >= 0 && !(slack && streak >= 2)) pick = queue.splice(idx, 1)[0]
+    }
+    assign[d] = pick ?? (i === ahead.length - 1 ? 'restPadel' : 'rest')
+    streak = pick ? streak + 1 : 0
+    prev = pick
+  })
+  return { assign, dropped }
+}
+
 export function dayInfo(date: string, start: string = START_DATE): DayInfo {
   const offset = daysBetween(start, date)
   const started = offset >= 0
   const absWeek = Math.floor(offset / 7)
   const week = started ? (absWeek % CYCLE_WEEKS) + 1 : 0
   const cycle = started ? Math.floor(absWeek / CYCLE_WEEKS) + 1 : 0
-  const slot = WEEK_SLOTS[((offset % 7) + 7) % 7]
+  const slot = overrides[date] ?? WEEK_SLOTS[((offset % 7) + 7) % 7]
   return {
     date,
     offset,

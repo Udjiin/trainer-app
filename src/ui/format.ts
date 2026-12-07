@@ -30,8 +30,9 @@ export function weightText(it: PlannedItem): string {
 
 export function restText(sec: number) {
   if (sec < 60) return `${sec} с`
-  const m = sec / 60
-  return `${Number.isInteger(m) ? m : m.toFixed(1).replace('.', ',')} мин`
+  const m = Math.floor(sec / 60)
+  const r = sec % 60
+  return r ? `${m} мин ${r} с` : `${m} мин`
 }
 
 /** Запас повторов человеческим языком */

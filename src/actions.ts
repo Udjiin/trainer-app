@@ -1,7 +1,7 @@
 import { DELOAD_WEEKS, START_E1RM, type DayId } from './data/program'
 import { db, getMeta, setMeta } from './db'
 import { dayInfo, daysBetween, isoDate } from './engine/calendar'
-import { planWorkout, progressExercise, verdict, type PlannedWorkout } from './engine/coach'
+import { lightReason, planWorkout, progressExercise, verdict, type PlannedWorkout } from './engine/coach'
 import type { Checkin, ExerciseState, SetLog, Workout } from './engine/types'
 
 export async function loadStates(): Promise<Record<string, ExerciseState>> {
@@ -10,7 +10,7 @@ export async function loadStates(): Promise<Record<string, ExerciseState>> {
 }
 
 export function planFor(w: Workout, states: Record<string, ExerciseState | undefined>): PlannedWorkout {
-  const plan = planWorkout(w.dayId, { week: w.week, cycle: w.cycle, isDeload: DELOAD_WEEKS.includes(w.week) && !w.test, isTest: w.test, benchBase: w.benchBase }, states, w.light)
+  const plan = planWorkout(w.dayId, { week: w.week, cycle: w.cycle, isDeload: DELOAD_WEEKS.includes(w.week) && !w.test, isTest: w.test, benchBase: w.benchBase, comeback: w.comeback }, states, w.light)
   const extra = w.extraSets
   if (!extra) return plan
   return { ...plan, items: plan.items.map((it) => (extra[it.exercise.id] ? { ...it, sets: Math.max(1, it.sets + extra[it.exercise.id]) } : it)) }
@@ -43,6 +43,9 @@ export async function startWorkout(date: string, dayId: DayId, checkin: Checkin 
   const info = dayInfo(date)
   const cycle = Math.max(1, info.cycle)
   const benchBase = cycle > 1 ? await cycleBase(cycle) : undefined
+  // лёгкая тренировка, если базовое упражнение дня дважды подряд шло на пределе
+  if (!light && lightReason(dayId, await loadStates())) light = true
+  const gap = await daysSinceLastWorkout()
   const id = await db.workouts.add({
     date: isoDate(),
     week: Math.max(1, info.week),
@@ -56,6 +59,7 @@ export async function startWorkout(date: string, dayId: DayId, checkin: Checkin 
     startedAt: Date.now(),
     swaps: {},
     skipped: [],
+    comeback: gap !== null && gap >= 8 ? gap : undefined,
   })
   return id as number
 }

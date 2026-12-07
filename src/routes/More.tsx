@@ -7,7 +7,8 @@ import { CYCLE_WEEKS, DAYS, MOBILITY, NUTRITION, TECHNIQUE, WEEK_SLOTS, type Day
 import { markBackup } from '../actions'
 import { db, exportAll, importAll, wipeAll } from '../db'
 import { addDays, humanDate, isoDate, weekDates } from '../engine/calendar'
-import { Button, Card, Header, Icon, Sheet, cx } from '../ui/kit'
+import { Button, Card, Chips, Header, Icon, Sheet, cx } from '../ui/kit'
+import { getDbStep, setDbStep } from '../settings'
 
 type Panel = null | 'technique' | 'nutrition' | 'mobility' | 'rules' | 'calendar' | 'install'
 
@@ -137,6 +138,8 @@ export function More() {
           <Row icon="flame" title="Мобильность" sub="Комплекс на дни отдыха" onClick={() => setPanel('mobility')} tone="text-rose" />
           <Row icon="info" title="Правила тренера" sub="Как Trainer меняет веса" onClick={() => setPanel('rules')} />
         </Card>
+
+        <DbStepCard />
 
         <SyncCard />
 
@@ -275,8 +278,13 @@ export function More() {
           <li><b>Блоки по 6 недель:</b> 1–2 вкатывание (меньше подходов, легко), 3–4 накопление, 5 пик (последний подход до предела), 6 разгрузка.</li>
           <li><b>Жим тяжёлый:</b> первые 4 недели по таблице (55 → 62,5 кг), дальше 4 подхода по 5–7: сделал 7 во всех подходах — +2,5 кг.</li>
           <li><b>Все упражнения:</b> верх диапазона во всех подходах — добавляем вес: штанга +2,5 кг, гантели +1–2 кг, блоки +5 кг. Не добрал низ два раза подряд — вес снижается примерно на 10% (тренер сразу пишет, сколько кг снять).</li>
+          <li><b>Разгон:</b> в приседе, румынской тяге и других базовых со штангой: все подходы «легко» — сразу +5 кг.</li>
+          <li><b>Внутри упражнения</b> вес не поднимаем: «легко» — добираем повторы, вес вырастет в следующий раз. «На пределе» или недобор — снимаем шаг.</li>
+          <li><b>Суперсеты:</b> разгибание + сгибание ног, бицепс + французский жим: подход одного, сразу подход другого, потом отдых.</li>
+          <li><b>Лёгкая тренировка:</b> если базовое упражнение дня два раза подряд шло на пределе или с недобором.</li>
+          <li><b>Перерыв 8+ дней:</b> на первой тренировке веса примерно на 10% ниже, тренер пишет точные кг.</li>
           <li><b>Подтягивания:</b> до 10 повторов, потом +2,5 кг.</li>
-          <li><b>Оценка подхода:</b> «легко» — следующий подход тяжелее, «на пределе» или недобор — снимаем на один шаг (≈5%), тренер пишет точный вес в кг.</li>
+          <li><b>Оценка подхода:</b> «легко» — больше повторов (вес вырастет в следующий раз), «на пределе» или недобор — снимаем на один шаг (≈5%), тренер пишет точный вес в кг. «Болит» на экране отдыха: немного — замена и вес ниже, сильно — упражнение заканчиваем.</li>
           <li><b>Боль:</b> 4–6 — замена упражнения и вес примерно на 20% ниже (в кг). 7+ — стоп.</li>
           <li><b>Подходы:</b> можно добавить или убрать подход прямо на тренировке. Добавленные подходы не мешают росту веса; если сделал меньше программы — вес держим.</li>
           <li><b>Разгрузка</b> (6-я и 12-я недели): вдвое меньше подходов, вес тот же, всё легко.</li>
@@ -291,6 +299,27 @@ function ago(at?: number) {
   if (!at) return ''
   const m = Math.round((Date.now() - at) / 60000)
   return m < 1 ? 'только что' : m < 60 ? `${m} мин назад` : `${Math.round(m / 60)} ч назад`
+}
+
+function DbStepCard() {
+  const [step, setStep] = useState(getDbStep())
+  return (
+    <Card>
+      <div className="text-[13px] font-semibold uppercase tracking-wider text-mute">Гантели в твоём зале</div>
+      <div className="mt-1 text-[13px] text-mute">Шаг между гантелями после 10 кг. Тренер будет советовать только такие веса.</div>
+      <div className="mt-3">
+        <Chips
+          options={[2, 2.5]}
+          value={step}
+          onChange={(v) => {
+            setDbStep(v)
+            setStep(v)
+          }}
+          render={(v) => `через ${String(v).replace('.', ',')} кг`}
+        />
+      </div>
+    </Card>
+  )
 }
 
 function SyncCard() {

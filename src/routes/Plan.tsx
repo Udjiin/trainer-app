@@ -119,7 +119,7 @@ export function Plan() {
                       <ExerciseThumb id={it.exercise.id} />
                       <div className="min-w-0 flex-1">
                         <div className="truncate text-[15px] font-semibold">{it.exercise.short ?? it.exercise.name}</div>
-                        <div className="text-[13px] leading-snug text-mute">{setsText(it)}</div>
+                        <div className="text-[13px] leading-snug text-mute">{setsText(it)}{it.superset && <span className="text-sky"> · суперсет</span>}</div>
                       </div>
                       <div className="shrink-0 text-[15px] font-bold tabular">{weightText(it)}</div>
                     </button>

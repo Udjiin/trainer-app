@@ -5,7 +5,7 @@ import { cancelWorkout, changeSets, deleteSet, finishWorkout, logSet, planFor, u
 import { HOWTO } from '../data/howto'
 import { SUBSTITUTES } from '../data/program'
 import { db } from '../db'
-import { adviseNextSet, fmtKg, type Advice, type PlannedItem } from '../engine/coach'
+import { adviseNextSet, fmtKg, kgLabel, stepFor, type Advice, type PlannedItem } from '../engine/coach'
 import type { SetLog } from '../engine/types'
 import { beep, unlockAudio, useNow, useStates, useWakeLock } from '../ui/hooks'
 import { ExercisePhotos, ExerciseSheet } from '../ui/ExerciseSheet'
@@ -64,6 +64,17 @@ export function WorkoutScreen() {
   const done = item ? byEx[item.exercise.id] ?? [] : []
   const totalSets = items.reduce((a, i) => a + (skipped.includes(i.exercise.id) ? 0 : i.sets), 0)
   const allDone = items.length > 0 && firstOpen === -1
+
+  // прошлый раз по этому упражнению
+  const exId = item?.exercise.id
+  const prev = useLiveQuery(async () => {
+    if (!exId) return null
+    const rows = (await db.sets.where('exerciseId').equals(exId).toArray()).filter((s) => s.workoutId !== id)
+    if (!rows.length) return null
+    const lastW = rows.reduce((a, b) => (b.at > a.at ? b : a)).workoutId
+    const w = await db.workouts.get(lastW)
+    return { date: w?.date, sets: rows.filter((s) => s.workoutId === lastW).sort((a, b) => a.at - b.at) }
+  }, [exId, id])
 
   // поля ввода
   const [kg, setKg] = useState(0)
@@ -133,12 +144,42 @@ export function WorkoutScreen() {
       await updateWorkout(id, { skipped: [...skipped, item.exercise.id] })
       return
     }
+    // суперсет: подход одного, сразу подход другого, потом отдых
+    if (item.superset) {
+      const count = (it: PlannedItem) => (byEx[it.exercise.id]?.length ?? 0) + (it === item ? 1 : 0)
+      const open = items.filter((it) => it.superset === item.superset && !skipped.includes(it.exercise.id) && count(it) < it.sets)
+      if (open.length) {
+        const next = open.reduce((a, b) => (count(b) < count(a) ? b : a))
+        setIdx(items.indexOf(next))
+        if (count(next) >= count(item)) startRest(item.restSec)
+        return
+      }
+    }
     const last = done.length + 1 >= item.sets
     if (last) {
       setIdx(null)
       const more = items.some((it) => it !== item && !isComplete(it))
       if (more) startRest(Math.min(item.restSec, 120))
     } else startRest(item.restSec)
+  }
+
+  /** «Болит» во время отдыха: немного (5) — замена и вес ниже, сильно (8) — упражнение закончено. */
+  const ratePain = async (pain: number) => {
+    if (!lastLogged) return
+    await db.sets.update(lastLogged.id, { pain })
+    const set = { ...lastLogged.set, pain }
+    const adv = adviseNextSet(lastLogged.item, set)
+    setAdvice((a) => ({ ...a, [lastLogged.item.exercise.id]: adv }))
+    setLastLogged({ ...lastLogged, set })
+    if (adv.kind === 'stop') {
+      await updateWorkout(id, { skipped: [...skipped, lastLogged.item.exercise.id] })
+      setIdx(null)
+    } else if (adv.kind === 'swap') {
+      // замена — для того упражнения, которое болит (в суперсете это может быть не текущее)
+      if (lastLogged.item !== item) setIdx(items.indexOf(lastLogged.item))
+      else if (adv.kg !== null) setKg(adv.kg)
+      setSwapOpen(true)
+    }
   }
 
   /** Оценка подхода во время отдыха — необязательна, по умолчанию «нормально». */
@@ -241,6 +282,16 @@ export function WorkoutScreen() {
               </div>
             </div>
             {item.note && <div className="mt-2 text-[14px] text-sky">{item.note}</div>}
+            {prev && prev.sets.length > 0 && (
+              <div className="mt-2 text-[14px] text-mute">
+                Прошлый раз{prev.date ? ` (${prev.date.slice(8, 10)}.${prev.date.slice(5, 7)})` : ''}:{' '}
+                <span className="font-semibold text-ink">
+                  {prev.sets.every((x) => x.weight === prev.sets[0].weight)
+                    ? `${prev.sets[0].weight ? kgLabel(item.exercise, prev.sets[0].weight) : 'свой вес'} × ${prev.sets.map((x) => x.reps).join(', ')}`
+                    : prev.sets.map((x) => `${fmtKg(x.weight)}×${x.reps}`).join(', ')}
+                </span>
+              </div>
+            )}
             {item.kg === null && !item.exercise.bodyweight && done.length === 0 && (
               <div className="mt-2 text-[14px] text-mute">Первый раз: возьми вес, с которым сделаешь все повторы и останется ещё 2 в запасе. Дальше вес подберу сам.</div>
             )}
@@ -282,7 +333,7 @@ export function WorkoutScreen() {
                         <Stepper
                           label={item.exercise.bodyweight ? 'доп. кг' : item.exercise.dumbbellPair ? 'кг (гантель)' : 'кг'}
                           value={kg}
-                          step={item.exercise.stepKg || 2.5}
+                          step={stepFor(item.exercise, kg)}
                           onChange={setKg}
                         />
                       )}
@@ -376,7 +427,7 @@ export function WorkoutScreen() {
             <div className="mt-8 text-center">
               <div className="text-[13px] uppercase tracking-wider text-mute">Дальше</div>
               <div className="mt-1 text-[20px] font-semibold">
-                {exName(item)} · {item.exercise.dumbbellPair ? '2 × ' : ''}{fmtKg(kg)} кг × {reps}
+                {exName(item)} · {kgLabel(item.exercise, kg)} × {reps}
               </div>
             </div>
           )}
@@ -386,7 +437,21 @@ export function WorkoutScreen() {
               <Chips options={['easy', 'ok', 'hard'] as Feel[]} value={lastLogged.feel} onChange={rateLast} render={(v) => FEEL_LABEL[v]} />
             </div>
           )}
-          {curAdvice && curAdvice.kind !== 'ok' && <div className={cx('mt-3 text-center text-[15px]', curAdvice.kind === 'up' ? 'text-sky' : 'text-ember')}>{curAdvice.text}</div>}
+          {lastLogged && (
+            <div className="mt-3 flex items-center justify-center gap-2 text-[14px]">
+              <span className="text-mute">Болит?</span>
+              <button onClick={() => ratePain(5)} className={cx('press h-9 rounded-full px-3.5', lastLogged.set.pain === 5 ? 'bg-ember text-black' : 'bg-card text-mute')}>
+                Немного
+              </button>
+              <button onClick={() => ratePain(8)} className={cx('press h-9 rounded-full px-3.5', lastLogged.set.pain >= 7 ? 'bg-rose text-black' : 'bg-card text-mute')}>
+                Сильно
+              </button>
+            </div>
+          )}
+          {(() => {
+            const adv = lastLogged ? advice[lastLogged.item.exercise.id] : curAdvice
+            return adv && adv.kind !== 'ok' ? <div className={cx('mt-3 text-center text-[15px]', adv.kind === 'up' ? 'text-sky' : 'text-ember')}>{adv.text}</div> : null
+          })()}
           <div className="mt-8 flex w-full max-w-sm gap-2">
             <Button kind="soft" className="flex-1" onClick={() => setRestEnd((e) => (e ? e - 15000 : e))}>
               −15

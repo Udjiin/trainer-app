@@ -3,8 +3,8 @@ import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { BENCH_GOAL, COOLDOWN, DAYS, MOBILITY, NUTRITION, PHASE_NAME, START_DATE, WARMUP, cycleGoal, weekPhase, type DayId } from '../data/program'
 import { db } from '../db'
-import { dayInfo, humanDate, isoDate, weekDates, weekdayShort } from '../engine/calendar'
-import { fmtKg, planWorkout } from '../engine/coach'
+import { dayInfo, daysBetween, humanDate, isoDate, weekDates, weekdayShort } from '../engine/calendar'
+import { fmtKg, lightReason, planWorkout } from '../engine/coach'
 import { useCycleBase, useStates, useWorkouts } from '../ui/hooks'
 import { ExerciseSheet, ExerciseThumb } from '../ui/ExerciseSheet'
 import { setsText, weightText } from '../ui/format'
@@ -50,7 +50,11 @@ export function Today() {
   const isTraining = !sel.slot.startsWith('rest')
   const todayDone = isTraining && isDone(sel.date)
   const base = useCycleBase(Math.max(1, sel.cycle))
-  const plan = isTraining ? planWorkout(sel.slot as DayId, { ...sel, benchBase: base }, states) : null
+  const lastDone = workouts.filter((w) => w.status === 'done').map((w) => w.date).sort().at(-1)
+  const gap = lastDone ? daysBetween(lastDone, today) : null
+  const comeback = gap !== null && gap >= 8 ? gap : undefined
+  const lightWhy = isTraining && !sel.isDeload ? lightReason(sel.slot as DayId, states) : null
+  const plan = isTraining ? planWorkout(sel.slot as DayId, { ...sel, benchBase: base, comeback }, states, !!lightWhy) : null
   const newCycle = target.cycle > 1 && target.week === 1
   const bench = states.bench?.bestE1rm ?? 77
   const doneThisWeek = dates.filter(isDone).length
@@ -62,7 +66,7 @@ export function Today() {
       : !target.slot.startsWith('rest') && isDone(target.date)
         ? ['Сегодня отработал. Теперь белок и сон.']
         : !target.slot.startsWith('rest')
-          ? [newCycle ? `Цикл ${target.cycle}. База жима ${fmtKg(base)} кг, цель цикла ${fmtKg(cycleGoal(base))}. Веса пересчитаны.` : `${DAYS[target.slot as DayId].title}. ${target.isDeload ? 'Разгрузка — вдвое меньше подходов, вес тот же.' : 'Без отговорок.'}`, missed.length ? `Пропущено на этой неделе: ${missed.length}. Компенсируем.` : 'Неделя идёт по плану.']
+          ? [lightWhy ?? (comeback ? `Перерыв ${comeback} дн. Сегодня веса чуть ниже, чтобы втянуться.` : null), newCycle ? `Цикл ${target.cycle}. База жима ${fmtKg(base)} кг, цель цикла ${fmtKg(cycleGoal(base))}. Веса пересчитаны.` : `${DAYS[target.slot as DayId].title}. ${target.isDeload ? 'Разгрузка — вдвое меньше подходов, вес тот же.' : 'Без отговорок.'}`, missed.length ? `Пропущено на этой неделе: ${missed.length}. Компенсируем.` : 'Неделя идёт по плану.'].filter((x): x is string => !!x)
           : [target.slot === 'restPadel' ? 'Отдых или падел. Мобильность 15 минут — обязательно.' : 'День восстановления. 15 минут мобильности, белок 150+ г.']
 
   return (
@@ -159,7 +163,7 @@ export function Today() {
                   <ExerciseThumb id={it.exercise.id} />
                   <div className="min-w-0 flex-1">
                     <div className="truncate text-[15px] font-semibold">{it.exercise.short ?? it.exercise.name}</div>
-                    <div className="text-[13px] leading-snug text-mute">{setsText(it)}</div>
+                    <div className="text-[13px] leading-snug text-mute">{setsText(it)}{it.superset && <span className="text-sky"> · суперсет</span>}</div>
                   </div>
                   <div className="shrink-0 text-right text-[15px] font-bold tabular">{weightText(it)}</div>
                 </button>

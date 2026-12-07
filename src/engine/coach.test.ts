@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { dayInfo, weekDates } from './calendar'
-import { adviseNextSet, e1rm, planWorkout, preWorkoutTriggers, progressExercise, roundDown } from './coach'
+import { adviseNextSet, e1rm, lightReason, planWorkout, preWorkoutTriggers, progressExercise, roundDown } from './coach'
 import type { SetLog } from './types'
 
 const set = (weight: number, reps: number, rir: number | null, pain = 0, exerciseId = 'x'): SetLog => ({
@@ -178,5 +178,50 @@ describe('v4: кг вместо процентов, подходы, ноги', (
     expect(ids).toContain('legExt')
     expect(ids).toContain('legCurl')
     expect(ids).toContain('cableCrunch')
+  })
+})
+
+describe('v4.1: суперсеты, разгон, лёгкая тренировка, перерыв', () => {
+  const ctx = { week: 3, light: false }
+  it('«легко» посреди упражнения не меняет вес', () => {
+    const it0 = planWorkout('upperA', dayInfo('2026-12-27'), {}).items[1]
+    const a = adviseNextSet({ ...it0, rir: 2 }, set(40, 10, 4))
+    expect(a.kg).toBe(40)
+    expect(a.text).toContain('Вес добавлю в следующий раз')
+  })
+  it('присед: все подходы легко → +5 кг', () => {
+    const sq = planWorkout('lowerA', dayInfo('2026-12-28'), {}).items[0]
+    const d = progressExercise(sq, [set(40, 7, 4), set(40, 7, 4), set(40, 7, 4)], undefined, ctx)
+    expect(d?.newKg).toBe(45)
+  })
+  it('изоляция без разгона: легко, но не верх → держим', () => {
+    const ext = planWorkout('lowerA', dayInfo('2026-12-28'), {}).items.find((i) => i.exercise.id === 'legExt')!
+    expect(progressExercise(ext, [set(35, 14, 3), set(35, 14, 3), set(35, 14, 3)], undefined, ctx)?.newKg).toBe(35)
+  })
+  it('суперсеты и раздельные руки', () => {
+    const a = planWorkout('lowerA', dayInfo('2026-12-28'), {}).items
+    expect(a.filter((i) => i.superset === 'legs').map((i) => i.exercise.id)).toEqual(['legExt', 'legCurl'])
+    const c = planWorkout('upperC', dayInfo('2027-01-01'), {}).items.map((i) => i.exercise.id)
+    expect(c).toContain('barbellCurl')
+    expect(c).toContain('frenchPress')
+    expect(c).not.toContain('armsSuperset')
+  })
+  it('стартовые веса вместо «подбери» с пометкой', () => {
+    const ext = planWorkout('lowerA', dayInfo('2026-12-28'), {}).items.find((i) => i.exercise.id === 'legExt')!
+    expect(ext.kg).toBe(35)
+    expect(ext.note).toContain('Вес примерный')
+  })
+  it('жим дважды на пределе → лёгкая тренировка; после лёгкой — сброс', () => {
+    const b = planWorkout('upperA', dayInfo('2027-01-03'), {}).items[0]
+    const d1 = progressExercise(b, [set(65, 4, 0), set(65, 4, 0), set(65, 4, 0), set(65, 4, 0)], undefined, ctx)!
+    const d2 = progressExercise(b, [set(65, 4, 0), set(65, 4, 0), set(65, 4, 0), set(65, 4, 0)], d1.state, ctx)!
+    expect(lightReason('upperA', { bench: d2.state })).toContain('Сегодня лёгкий')
+    const d3 = progressExercise(b, [set(57.5, 4, 3)], d2.state, { week: 3, light: true })!
+    expect(lightReason('upperA', { bench: d3.state })).toBeNull()
+  })
+  it('перерыв 8+ дней → вес ниже в кг', () => {
+    const p = planWorkout('lowerA', { ...dayInfo('2027-01-04'), comeback: 10 }, { squat: { exerciseId: 'squat', weight: 60, failStreak: 0 } })
+    expect(p.items[0].kg).toBe(52.5)
+    expect(p.items[0].note).toContain('После перерыва 10 дн.: 52,5 кг вместо 60')
   })
 })

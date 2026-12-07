@@ -43,6 +43,10 @@ export interface Prescription {
   rir: number | null
   restSec: number
   startKg: number | null
+  /** стартовый вес — примерная оценка, первый подход пробный */
+  guess?: boolean
+  /** упражнения с одинаковой меткой идут суперсетом: подход одного, сразу подход другого, потом отдых */
+  superset?: string
 }
 
 export interface DayPlan {
@@ -89,6 +93,9 @@ export const EXERCISES: Record<string, Exercise> = {
   dips: { id: 'dips', name: 'Отжимания на брусьях', short: 'Брусья', group: 'hpress', progression: 'pullup', stepKg: 2.5, bodyweight: true },
   oneArmRow: { id: 'oneArmRow', name: 'Тяга гантели одной рукой', short: 'Тяга гантели', group: 'hpull', progression: 'double', stepKg: 2, perSide: true },
   reverseFly: { id: 'reverseFly', name: 'Обратная разводка в тренажёре', short: 'Задняя дельта', group: 'reardelt', progression: 'double', stepKg: 2.5 },
+  barbellCurl: { id: 'barbellCurl', name: 'Сгибания штанги стоя', short: 'Бицепс со штангой', group: 'arms', progression: 'double', stepKg: 2.5 },
+  frenchPress: { id: 'frenchPress', name: 'Французский жим лёжа (EZ-гриф)', short: 'Французский жим', group: 'arms', progression: 'double', stepKg: 2.5 },
+  /** старое объединённое упражнение — осталось для истории */
   armsSuperset: { id: 'armsSuperset', name: 'Суперсет: сгибания штанги + французский жим', short: 'Суперсет на руки', group: 'arms', progression: 'double', stepKg: 2.5 },
 }
 
@@ -102,6 +109,11 @@ const p = (
   startKg: number | null = null,
 ): Prescription => ({ exerciseId, sets, repsMin, repsMax, rir, restSec, startKg })
 
+/** Стартовый вес-оценка (по силовым Eugene: жим 70×3, верхний блок 100×5). */
+const g = (pr: Prescription, kg: number): Prescription => ({ ...pr, startKg: kg, guess: true })
+/** Пометить упражнение как часть суперсета. */
+const ss = (pr: Prescription, tag: string): Prescription => ({ ...pr, superset: tag })
+
 export const DAYS: Record<DayId, DayPlan> = {
   upperA: {
     id: 'upperA',
@@ -111,11 +123,11 @@ export const DAYS: Record<DayId, DayPlan> = {
     focus: 'тяжёлый жим лёжа, спина, плечи',
     items: [
       p('bench', 4, 5, 7, 2, 180, 62.5),
-      p('chestRow', 3, 8, 12, 2, 120),
+      g(p('chestRow', 3, 8, 12, 2, 120), 30),
       p('seatedDbPress', 3, 8, 12, 2, 120, 16),
       p('pullup', 3, 6, 10, 2, 120),
-      p('triPushdown', 3, 12, 20, 1, 75),
-      p('facePull', 3, 12, 20, 1, 60),
+      g(p('triPushdown', 3, 12, 20, 1, 75), 20),
+      g(p('facePull', 3, 12, 20, 1, 60), 20),
     ],
   },
   lowerA: {
@@ -128,10 +140,10 @@ export const DAYS: Record<DayId, DayPlan> = {
       p('squat', 3, 6, 8, 2, 180, 40),
       p('rdl', 3, 8, 10, 2, 120, 40),
       p('bulgarian', 3, 8, 12, 2, 90, 10),
-      p('legExt', 3, 12, 20, 1, 60),
-      p('legCurl', 3, 12, 20, 1, 75),
-      p('calfRaise', 3, 12, 20, 1, 60),
-      p('cableCrunch', 3, 12, 20, 1, 60),
+      ss(g(p('legExt', 3, 12, 20, 1, 75), 35), 'legs'),
+      ss(g(p('legCurl', 3, 12, 20, 1, 75), 30), 'legs'),
+      g(p('calfRaise', 3, 12, 20, 1, 60), 40),
+      g(p('cableCrunch', 3, 12, 20, 1, 60), 30),
     ],
   },
   upperB: {
@@ -144,9 +156,9 @@ export const DAYS: Record<DayId, DayPlan> = {
       p('pauseBench', 3, 8, 10, 2, 150, 45),
       p('inclineDb', 3, 8, 12, 2, 120, 20),
       p('latPulldown', 3, 8, 12, 2, 120, 70),
-      p('cableRow', 3, 10, 15, 2, 90),
-      p('lateralRaise', 4, 12, 20, 1, 60),
-      p('inclineCurl', 3, 12, 20, 1, 60),
+      g(p('cableRow', 3, 10, 15, 2, 90), 50),
+      g(p('lateralRaise', 4, 12, 20, 1, 60), 8),
+      g(p('inclineCurl', 3, 12, 20, 1, 60), 10),
     ],
   },
   lowerB: {
@@ -156,12 +168,12 @@ export const DAYS: Record<DayId, DayPlan> = {
     subtitle: 'Задняя поверхность, ягодицы, квадрицепс, пресс',
     focus: 'задняя поверхность бедра, ягодицы, пресс',
     items: [
-      p('legPress', 3, 10, 15, 2, 120),
+      g(p('legPress', 3, 10, 15, 2, 120), 80),
       p('backExt', 3, 10, 15, 2, 90, 0),
-      p('legCurl', 3, 12, 20, 1, 75),
-      p('legExt', 3, 12, 20, 1, 60),
+      g(p('legCurl', 3, 12, 20, 1, 75), 30),
+      g(p('legExt', 3, 12, 20, 1, 60), 35),
       p('hangingLeg', 3, 8, 15, 1, 60),
-      p('cableCrunch', 3, 12, 20, 1, 60),
+      g(p('cableCrunch', 3, 12, 20, 1, 60), 30),
     ],
   },
   upperC: {
@@ -173,9 +185,10 @@ export const DAYS: Record<DayId, DayPlan> = {
     items: [
       p('closeGrip', 3, 8, 10, 2, 150, 42.5),
       p('neutralPullup', 3, 6, 10, 2, 120),
-      p('lateralRaise', 3, 12, 20, 1, 60),
-      p('reverseFly', 3, 15, 20, 1, 60),
-      p('armsSuperset', 3, 12, 20, 1, 60),
+      g(p('lateralRaise', 3, 12, 20, 1, 60), 8),
+      g(p('reverseFly', 3, 15, 20, 1, 60), 30),
+      ss(g(p('barbellCurl', 3, 10, 15, 1, 75), 25), 'arms'),
+      ss(g(p('frenchPress', 3, 10, 15, 1, 75), 20), 'arms'),
     ],
   },
 }

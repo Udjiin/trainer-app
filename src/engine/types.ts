@@ -31,6 +31,8 @@ export interface Workout {
   order?: string[]
   /** exerciseId -> сколько подходов добавлено (+) или убрано (−) вручную */
   extraSets?: Record<string, number>
+  /** дней с прошлой тренировки, если перерыв 8+ (веса на первую тренировку ниже) */
+  comeback?: number
 }
 
 export interface SetLog {
@@ -52,6 +54,8 @@ export interface ExerciseState {
   holdKg?: number | null
   bestE1rm?: number
   updatedAt?: number
+  /** сколько тренировок подряд базовое упражнение шло на пределе / с недобором */
+  struggle?: number
 }
 
 export interface BodyMetric {

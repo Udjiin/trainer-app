@@ -10,6 +10,7 @@ import {
   type Exercise,
   type Prescription,
 } from '../data/program'
+import { getDbStep } from '../settings'
 import type { DayInfo } from './calendar'
 import type { Checkin, ExerciseState, SetLog, Workout } from './types'
 
@@ -37,10 +38,13 @@ export function fmtKg(kg: number | null | undefined): string {
   return Number.isInteger(kg) ? String(kg) : kg.toFixed(1).replace('.', ',')
 }
 
-function weightStep(ex: Exercise): number {
+/** Шаг веса снаряда. Гантели: до 10 кг — 1 кг, дальше — как в зале (настройка 2 или 2,5 кг). */
+export function stepFor(ex: Exercise, kg?: number | null): number {
+  if (ex.dumbbellPair) return kg != null && kg < 10 ? 1 : getDbStep()
   if (ex.stepKg > 0) return ex.stepKg
   return 2.5
 }
+const weightStep = stepFor
 
 /** «62,5 кг» / «2 × 18 кг» для гантелей */
 export function kgLabel(ex: Exercise, kg: number): string {
@@ -71,6 +75,8 @@ export interface PlannedItem {
   note?: string
   /** подходов по программе (до ручного добавления/удаления) */
   baseSets?: number
+  /** метка суперсета */
+  superset?: string
 }
 
 export interface PlannedWorkout {
@@ -93,7 +99,7 @@ function itemRir(pr: Prescription, week: number, phase: Phase): number | null {
 
 export function planWorkout(
   dayId: DayId,
-  info: Pick<DayInfo, 'week' | 'isDeload' | 'isTest'> & { cycle?: number; benchBase?: number },
+  info: Pick<DayInfo, 'week' | 'isDeload' | 'isTest'> & { cycle?: number; benchBase?: number; comeback?: number },
   states: Record<string, ExerciseState | undefined>,
   forceLight = false,
 ): PlannedWorkout {
@@ -151,6 +157,10 @@ export function planWorkout(
     if (phase === 'deload') {
       sets = ex.progression === 'bench_heavy' ? 2 : Math.max(1, Math.ceil(sets / 2))
       notes.push('Разгрузка: вдвое меньше подходов, вес тот же')
+    } else if (info.comeback && info.comeback >= 8 && kg !== null && kg > 0 && !forceLight) {
+      const was = kg
+      kg = lowerKg(kg, 0.1, weightStep(ex, kg))
+      notes.push(`После перерыва ${info.comeback} дн.: ${kgLabel(ex, kg)} вместо ${fmtKg(was)}`)
     } else if (forceLight) {
       sets = Math.max(2, Math.round(sets * 0.55))
       if (kg !== null && kg > 0) {
@@ -159,9 +169,14 @@ export function planWorkout(
         notes.push(`Лёгкий вариант: меньше подходов, вес ${kgLabel(ex, kg)} вместо ${fmtKg(was)}`)
       } else notes.push('Лёгкий вариант: меньше подходов')
     }
+    if (pr.guess && !st && kg) notes.push('Вес примерный: первый подход пробный, дальше подстрою')
+    if (pr.superset) {
+      const mate = day.items.find((o) => o.superset === pr.superset && o.exerciseId !== pr.exerciseId)
+      if (mate) notes.unshift(`Суперсет с «${EXERCISES[mate.exerciseId].short ?? EXERCISES[mate.exerciseId].name}»: подход здесь, сразу подход там, потом отдых`)
+    }
     const wu = warmupSets(kg, !!ex.main)
     if (wu) notes.unshift(wu)
-    return { exercise: ex, sets, baseSets: sets, repsMin, repsMax, rir, restSec: pr.restSec, kg, note: notes.join('. ') || undefined }
+    return { exercise: ex, sets, baseSets: sets, repsMin, repsMax, rir, restSec: pr.restSec, kg, note: notes.join('. ') || undefined, superset: pr.superset }
   })
 
   return { dayId, title: day.title, subtitle: day.subtitle, week, light, test: false, items }
@@ -178,7 +193,7 @@ export interface Advice {
 /** Совет на следующий подход после записи текущего. Все изменения веса — в килограммах. */
 export function adviseNextSet(item: PlannedItem, last: SetLog): Advice {
   const ex = item.exercise
-  const step = weightStep(ex)
+  const step = weightStep(ex, last.weight)
   const noWeight = last.weight <= 0
   if (last.pain >= 7) {
     return { kind: 'stop', kg: null, text: 'Боль 7+. Упражнение закончено. Не терпи — к врачу или физиотерапевту.' }
@@ -201,11 +216,9 @@ export function adviseNextSet(item: PlannedItem, last: SetLog): Advice {
     return { kind: 'down', kg, text: `${why} ${downText(ex, last.weight, kg)}.` }
   }
   if (diff >= 2) {
-    if (ex.bodyweight && noWeight) return { kind: 'ok', kg: 0, text: 'Легко. Сделай больше повторов в следующем подходе.' }
-    const add = ex.progression === 'bench_heavy' ? 2.5 : step
-    const kg = last.weight + add
-    const plus = ex.dumbbellPair ? `+${fmtKg(add)} кг на каждую гантель` : `+${fmtKg(add)} кг`
-    return { kind: 'up', kg, text: `Легко пошло. ${plus} → ${kgLabel(ex, kg)}.` }
+    // вес посреди упражнения не поднимаем: добираем повторы, вес вырастет в следующий раз
+    const unit = ex.unit === 's' ? 'с' : ex.unit === 'm' ? 'м' : 'повторов'
+    return { kind: 'up', kg: last.weight, text: `Легко пошло. Вес тот же — сделай больше, до ${item.repsMax} ${unit}. Вес добавлю в следующий раз.` }
   }
   return { kind: 'ok', kg: last.weight, text: 'В цель. Тот же вес.' }
 }
@@ -248,7 +261,7 @@ export function progressExercise(
   if (ex.progression === 'none' || sets.length === 0) return null
   const base: ExerciseState = prev ?? { exerciseId: ex.id, weight: item.kg, failStreak: 0 }
   const work = workingWeight(sets)
-  const step = weightStep(ex)
+  const step = weightStep(ex, work)
   // прогрессию считаем по подходам программы: добавленные вручную подходы не мешают росту веса,
   // а если подходов сделано меньше программы — вес держим
   const need = item.baseSets ?? item.sets
@@ -262,6 +275,10 @@ export function progressExercise(
   const pr = best > prevBest + 0.01 && prevBest > 0
   const bestE1rm = Math.max(best, prevBest)
   const painStop = sets.some((s) => s.pain >= 4)
+  // «на пределе» или недобор в базовом упражнении — копим; два раза подряд → лёгкая тренировка
+  const hard = (s: SetLog) => s.reps < item.repsMin || (s.rir === 0 && item.rir !== null && item.rir > 0)
+  const struggle = ex.main && sets.some(hard) ? (base.struggle ?? 0) + 1 : 0
+  const allEasy = enough && item.rir !== null && counted.every((s) => s.rir !== null && s.rir >= item.rir! + 2 && s.reps >= item.repsMin)
 
   const out = (action: ProgressDecision['action'], newKg: number | null, reason: string, patch: Partial<ExerciseState> = {}) => ({
     exerciseId: ex.id,
@@ -271,10 +288,10 @@ export function progressExercise(
     reason,
     e1rm: best,
     pr,
-    state: { ...base, weight: newKg, bestE1rm, updatedAt: Date.now(), ...patch },
+    state: { ...base, weight: newKg, bestE1rm, updatedAt: Date.now(), struggle, ...patch },
   })
 
-  if (ctx.light) return out('keep', base.weight ?? work, 'Разгрузка — веса не трогаем.')
+  if (ctx.light) return out('keep', base.weight ?? work, 'Лёгкая тренировка — веса не трогаем.', { struggle: 0 })
   if (painStop) {
     const kg = lowerKg(work, 0.2, step)
     return out('keep', kg, `Была боль 4+. Следующий раз ${kgLabel(ex, kg)}, смотрим на ощущения.`, { failStreak: 0 })
@@ -291,6 +308,9 @@ export function progressExercise(
     case 'double':
     default: {
       // двойная прогрессия: верх диапазона во всех подходах → вес вверх; низ не добран 2 раза подряд → −10%
+      // разгон базовых со штангой: все подходы «легко» → сразу +2 шага (5 кг)
+      if (ex.main && ex.progression === 'double' && allEasy && step > 0)
+        return out('increase', work + 2 * step, `Все подходы легко. Разгоняемся: следующий раз ${kgLabel(ex, work + 2 * step)} (+${fmtKg(2 * step)} кг).`, { failStreak: 0 })
       if (top && step > 0) return out('increase', work + step, `Верх диапазона взят. Следующий раз ${kgLabel(ex, work + step)} (+${fmtKg(step)} кг), снова с низа.`, { failStreak: 0 })
       if (hit || !enough) return out('keep', work, `Держим вес, пока не возьмёшь ${item.repsMax} во всех подходах.`, { failStreak: hit ? 0 : base.failStreak })
       const fs = base.failStreak + 1
@@ -304,6 +324,16 @@ export function progressExercise(
 }
 
 // ---------- триггеры разгрузки ----------
+
+/** Нужна ли лёгкая тренировка: базовое упражнение дня два раза подряд «на пределе» или с недобором. */
+export function lightReason(dayId: DayId, states: Record<string, ExerciseState | undefined>): string | null {
+  for (const pr of DAYS[dayId].items) {
+    const ex = EXERCISES[pr.exerciseId]
+    if (ex.main && (states[pr.exerciseId]?.struggle ?? 0) >= 2)
+      return `${ex.short ?? ex.name} два раза подряд на пределе. Сегодня лёгкий вариант — восстановимся и пойдём дальше.`
+  }
+  return null
+}
 
 export interface Trigger {
   level: 'warn' | 'stop'

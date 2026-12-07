@@ -1,7 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Navigate, useNavigate, useParams } from 'react-router-dom'
-import { cancelWorkout, deleteSet, finishWorkout, logSet, planFor, updateWorkout } from '../actions'
+import { cancelWorkout, changeSets, deleteSet, finishWorkout, logSet, planFor, updateWorkout } from '../actions'
 import { HOWTO } from '../data/howto'
 import { SUBSTITUTES } from '../data/program'
 import { db } from '../db'
@@ -327,6 +327,26 @@ export function WorkoutScreen() {
             })}
           </div>
 
+          {/* добавить / убрать подход */}
+          <div className="flex gap-2">
+            <button
+              onClick={() => changeSets(workout, item.exercise.id, -1)}
+              disabled={item.sets <= Math.max(1, done.length)}
+              className="press flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl bg-card text-[14px] text-mute disabled:opacity-30"
+            >
+              − Убрать подход
+            </button>
+            <button
+              onClick={() => {
+                if (isComplete(item) && !skipped.includes(item.exercise.id)) setIdx(cur)
+                changeSets(workout, item.exercise.id, 1)
+              }}
+              className="press flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl bg-card text-[14px] text-mute"
+            >
+              + Добавить подход
+            </button>
+          </div>
+
           {curAdvice && curAdvice.kind !== 'ok' && <TrainerSays compact lines={[curAdvice.text]} />}
 
           {isComplete(item) && (
@@ -356,7 +376,7 @@ export function WorkoutScreen() {
             <div className="mt-8 text-center">
               <div className="text-[13px] uppercase tracking-wider text-mute">Дальше</div>
               <div className="mt-1 text-[20px] font-semibold">
-                {exName(item)} · {fmtKg(kg)} кг × {reps}
+                {exName(item)} · {item.exercise.dumbbellPair ? '2 × ' : ''}{fmtKg(kg)} кг × {reps}
               </div>
             </div>
           )}

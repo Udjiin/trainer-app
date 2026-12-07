@@ -10,7 +10,18 @@ export async function loadStates(): Promise<Record<string, ExerciseState>> {
 }
 
 export function planFor(w: Workout, states: Record<string, ExerciseState | undefined>): PlannedWorkout {
-  return planWorkout(w.dayId, { week: w.week, cycle: w.cycle, isDeload: DELOAD_WEEKS.includes(w.week) && !w.test, isTest: w.test, benchBase: w.benchBase }, states, w.light)
+  const plan = planWorkout(w.dayId, { week: w.week, cycle: w.cycle, isDeload: DELOAD_WEEKS.includes(w.week) && !w.test, isTest: w.test, benchBase: w.benchBase }, states, w.light)
+  const extra = w.extraSets
+  if (!extra) return plan
+  return { ...plan, items: plan.items.map((it) => (extra[it.exercise.id] ? { ...it, sets: Math.max(1, it.sets + extra[it.exercise.id]) } : it)) }
+}
+
+/** Добавить (+1) или убрать (−1) подход у упражнения в текущей тренировке. */
+export async function changeSets(w: Workout, exerciseId: string, delta: number) {
+  const extraSets = { ...(w.extraSets ?? {}) }
+  extraSets[exerciseId] = (extraSets[exerciseId] ?? 0) + delta
+  if (!extraSets[exerciseId]) delete extraSets[exerciseId]
+  await db.workouts.update(w.id!, { extraSets })
 }
 
 /** Базовый 1ПМ жима для цикла. Цикл 1 — стартовая оценка. Дальше — результат теста, иначе лучший e1RM на момент старта цикла. */

@@ -29,6 +29,8 @@ export interface Workout {
   benchBase?: number
   /** порядок упражнений, если менялся на ходу */
   order?: string[]
+  /** exerciseId -> сколько подходов добавлено (+) или убрано (−) вручную */
+  extraSets?: Record<string, number>
 }
 
 export interface SetLog {

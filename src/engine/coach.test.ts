@@ -151,3 +151,32 @@ describe('triggers', () => {
   it('боль 7 → стоп', () => expect(preWorkoutTriggers({ sleep: 8, feel: 7, pain: 7 }, [], null)[0].level).toBe('stop'))
   it('всё хорошо → пусто', () => expect(preWorkoutTriggers({ sleep: 8, feel: 8, pain: 0 }, [], 2)).toHaveLength(0))
 })
+
+describe('v4: кг вместо процентов, подходы, ноги', () => {
+  it('совет «снимаем» пишет килограммы, без процентов', () => {
+    const bench = planWorkout('upperA', dayInfo('2026-12-27'), {}).items[0]
+    const a = adviseNextSet({ ...bench, rir: 2 }, set(62.5, 4, 0))
+    expect(a.kg).toBe(57.5)
+    expect(a.text).toContain('Снимаем 5 кг → 57,5 кг')
+    expect(a.text).not.toContain('%')
+  })
+  it('гантели: шаг на каждую гантель', () => {
+    const db = planWorkout('upperA', dayInfo('2026-12-27'), {}).items[2]
+    const a = adviseNextSet({ ...db, rir: 2 }, set(16, 5, 0))
+    expect(a.text).toContain('по 2 кг с каждой гантели')
+  })
+  it('добавленный подход не мешает прогрессии', () => {
+    const curl = { ...planWorkout('lowerA', dayInfo('2026-12-28'), {}).items.find((i) => i.exercise.id === 'legCurl')!, rir: 1 }
+    const more = { ...curl, sets: 4 }
+    const d = progressExercise(more, [set(30, 20, 1), set(30, 20, 1), set(30, 20, 1), set(30, 14, 1)], undefined, { week: 3, light: false })
+    expect(d?.newKg).toBe(35)
+    expect(d?.reason).not.toContain('%')
+  })
+  it('ноги: присед-день без планки, с разгибанием ног и прессом', () => {
+    const ids = planWorkout('lowerA', dayInfo('2026-12-28'), {}).items.map((i) => i.exercise.id)
+    expect(ids).not.toContain('plank')
+    expect(ids).toContain('legExt')
+    expect(ids).toContain('legCurl')
+    expect(ids).toContain('cableCrunch')
+  })
+})

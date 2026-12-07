@@ -60,6 +60,18 @@ const ERR: Record<number, string> = {
   503: 'На Netlify не задан SYNC_KEY',
 }
 
+/**
+ * 401 бывает двух видов: наша функция отказала по ключу (JSON {error:'unauthorized'})
+ * или Netlify сам не пустил запрос — сайт стал приватным (Project visibility / Team login).
+ */
+async function errorText(res: Response): Promise<string> {
+  if (res.status === 401 || res.status === 403) {
+    const body = await res.text().catch(() => '')
+    if (!body.includes('"unauthorized"')) return 'Netlify закрыл сайт: в настройках проекта включена приватность (Visitor access). Поставь Public'
+  }
+  return ERR[res.status] ?? `Ошибка ${res.status}`
+}
+
 async function call(method: 'GET' | 'PUT', body?: unknown) {
   const headers: Record<string, string> = { authorization: `Bearer ${getSyncKey()}` }
   if (method === 'PUT') {
@@ -83,7 +95,7 @@ async function doSync() {
   setStatus({ state: 'busy', at: status.at })
   try {
     const res = await call('GET')
-    if (!res.ok) throw new Error(ERR[res.status] ?? `Ошибка ${res.status}`)
+    if (!res.ok) throw new Error(await errorText(res))
     const remote = (await res.json()) as { empty?: boolean; exportedAt?: string }
     const remoteAt = remote.empty ? 0 : new Date(remote.exportedAt ?? 0).getTime()
     const localAt = Number(localStorage.getItem(LS.changedAt)) || 0
@@ -108,7 +120,7 @@ async function doSync() {
         localStorage.removeItem(LS.etag)
         throw new Error('Данные изменились на другом устройстве, повтори')
       }
-      if (!put.ok) throw new Error(ERR[put.status] ?? `Ошибка ${put.status}`)
+      if (!put.ok) throw new Error(await errorText(put))
       const newTag = put.headers.get('etag')
       if (newTag) localStorage.setItem(LS.etag, newTag)
     }

@@ -63,6 +63,17 @@ export async function importAll(json: unknown) {
   })
 }
 
+/** Записать снимок в базу как есть (с сохранением id). */
+export async function writeAll(data: Record<string, unknown[]>) {
+  await db.transaction('rw', TABLES.map((t) => db.table(t)), async () => {
+    for (const t of TABLES) {
+      await db.table(t).clear()
+      const rows = data[t]
+      if (rows?.length) await db.table(t).bulkAdd(rows)
+    }
+  })
+}
+
 export async function wipeAll() {
   await db.transaction('rw', TABLES.map((t) => db.table(t)), async () => {
     for (const t of TABLES) await db.table(t).clear()

@@ -1,7 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Navigate, useNavigate, useParams } from 'react-router-dom'
-import { cancelWorkout, changeSets, deleteSet, finishWorkout, logSet, planFor, updateWorkout } from '../actions'
+import { cancelWorkout, changeSets, deleteSet, editSet, finishWorkout, logSet, planFor, updateWorkout } from '../actions'
 import { HOWTO } from '../data/howto'
 import { SUBSTITUTES } from '../data/program'
 import { db } from '../db'
@@ -183,7 +183,7 @@ export function WorkoutScreen() {
   /** «Болит» во время отдыха: немного (5) — замена и вес ниже, сильно (8) — упражнение закончено. */
   const ratePain = async (pain: number) => {
     if (!lastLogged) return
-    await db.sets.update(lastLogged.id, { pain })
+    await editSet(lastLogged.id, { pain })
     const set = { ...lastLogged.set, pain }
     const adv = adviseNextSet(lastLogged.item, set)
     setAdvice((a) => ({ ...a, [lastLogged.item.exercise.id]: adv }))
@@ -203,7 +203,7 @@ export function WorkoutScreen() {
   const rateLast = async (f: Feel) => {
     if (!lastLogged || lastLogged.item.rir === null) return
     const rir = feelToRir(f, lastLogged.item.rir)
-    await db.sets.update(lastLogged.id, { rir })
+    await editSet(lastLogged.id, { rir })
     const adv = adviseNextSet(lastLogged.item, { ...lastLogged.set, rir })
     setAdvice((a) => ({ ...a, [lastLogged.item.exercise.id]: adv }))
     setLastLogged({ ...lastLogged, feel: f })
@@ -605,7 +605,7 @@ function EditSetSheet({ set, item, onClose }: { set: SetLog | null; item?: Plann
             className="w-full"
             disabled={reps <= 0}
             onClick={async () => {
-              await db.sets.update(set.id!, { weight: kg, reps })
+              await editSet(set.id!, { weight: kg, reps })
               onClose()
             }}
           >

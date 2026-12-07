@@ -31,6 +31,8 @@ export interface Workout {
   order?: string[]
   /** exerciseId -> сколько подходов добавлено (+) или убрано (−) вручную */
   extraSets?: Record<string, number>
+  /** когда тренировку меняли в последний раз (для слияния синка) */
+  updatedAt?: number
   /** дней с прошлой тренировки, если перерыв 8+ (веса на первую тренировку ниже) */
   comeback?: number
 }
@@ -45,6 +47,8 @@ export interface SetLog {
   rir: number | null
   pain: number
   at: number
+  /** когда подход исправляли (для слияния синка) */
+  editedAt?: number
 }
 
 export interface ExerciseState {

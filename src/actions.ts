@@ -1,5 +1,6 @@
 import { DELOAD_WEEKS, START_E1RM, type DayId, type SlotId } from './data/program'
 import { db, getMeta, setMeta } from './db'
+import { sKey, wKey } from './merge'
 import { dayInfo, daysBetween, isoDate } from './engine/calendar'
 import { lightReason, planWorkout, progressExercise, verdict, type PlannedWorkout } from './engine/coach'
 import type { Checkin, ExerciseState, SetLog, Workout } from './engine/types'
@@ -21,7 +22,7 @@ export async function changeSets(w: Workout, exerciseId: string, delta: number) 
   const extraSets = { ...(w.extraSets ?? {}) }
   extraSets[exerciseId] = (extraSets[exerciseId] ?? 0) + delta
   if (!extraSets[exerciseId]) delete extraSets[exerciseId]
-  await db.workouts.update(w.id!, { extraSets })
+  await db.workouts.update(w.id!, { extraSets, updatedAt: Date.now() })
 }
 
 /** Базовый 1ПМ жима для цикла. Цикл 1 — стартовая оценка. Дальше — результат теста, иначе лучший e1RM на момент старта цикла. */
@@ -68,15 +69,30 @@ export async function logSet(s: Omit<SetLog, 'id' | 'at'>) {
   return db.sets.add({ ...s, at: Date.now() })
 }
 
+/** Пометить удалённое, чтобы синк не вернул его с другого устройства. */
+async function addTomb(keys: string[]) {
+  const cur = await getMeta<string[]>('tomb', [])
+  await setMeta('tomb', [...new Set([...cur, ...keys])])
+}
+
 export async function deleteSet(id: number) {
+  const s = await db.sets.get(id)
+  const w = s && (await db.workouts.get(s.workoutId))
+  if (s && w) await addTomb([sKey(w.startedAt, s)])
   await db.sets.delete(id)
 }
 
+export async function editSet(id: number, patch: Partial<SetLog>) {
+  await db.sets.update(id, { ...patch, editedAt: Date.now() })
+}
+
 export async function updateWorkout(id: number, patch: Partial<Workout>) {
-  await db.workouts.update(id, patch)
+  await db.workouts.update(id, { ...patch, updatedAt: Date.now() })
 }
 
 export async function cancelWorkout(id: number) {
+  const w = await db.workouts.get(id)
+  if (w) await addTomb([wKey(w)])
   await db.transaction('rw', db.workouts, db.sets, async () => {
     await db.sets.where('workoutId').equals(id).delete()
     await db.workouts.delete(id)
@@ -99,12 +115,24 @@ function decide(w: Workout, plan: PlannedWorkout, sets: SetLog[], states: Record
 
 /** Удалить завершённую (или ошибочную) тренировку и пересчитать веса по оставшимся. */
 export async function deleteWorkout(id: number) {
+  const w0 = await db.workouts.get(id)
+  if (w0) await addTomb([wKey(w0)])
   await db.transaction('rw', [db.workouts, db.sets, db.events, db.states], async () => {
     await db.sets.where('workoutId').equals(id).delete()
     await db.events.where('workoutId').equals(id).delete()
     await db.workouts.delete(id)
+    await recomputeStatesTx()
+  })
+}
 
-    // прогоняем оставшиеся тренировки заново, чтобы веса стали такими, будто удалённой не было
+/** Пересчитать веса по всем сделанным тренировкам (после удаления или слияния синка). */
+export async function recomputeStates() {
+  await db.transaction('rw', [db.workouts, db.sets, db.states], recomputeStatesTx)
+}
+
+async function recomputeStatesTx() {
+  {
+    // прогоняем тренировки заново, чтобы веса стали такими, как если бы их делали по порядку
     const done = (await db.workouts.where('status').equals('done').toArray()).sort((a, b) => a.startedAt - b.startedAt)
     const states: Record<string, ExerciseState> = {}
     for (const w of done) {
@@ -117,7 +145,7 @@ export async function deleteWorkout(id: number) {
     }
     await db.states.clear()
     await db.states.bulkPut(Object.values(states))
-  })
+  }
 }
 
 export async function finishWorkout(id: number, effort: number, notes: string) {
@@ -142,7 +170,7 @@ export async function finishWorkout(id: number, effort: number, notes: string) {
         reason: d.reason,
       })
     }
-    await db.workouts.update(id, { status: 'done', finishedAt: Date.now(), effort, notes, verdict: lines })
+    await db.workouts.update(id, { status: 'done', finishedAt: Date.now(), updatedAt: Date.now(), effort, notes, verdict: lines })
   })
   if (w.test) {
     // тест закрывает цикл: фиксируем базу следующего цикла и сбрасываем удержания

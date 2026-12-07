@@ -1,7 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { hardRefresh } from '../pwa'
-import { getSyncKey, getSyncStatus, onSyncStatus, setSyncKey, syncNow } from '../sync'
+import { getSyncKey, getSyncStatus, onSyncStatus, restoreSyncBackup, setSyncKey, syncBackupAt, syncNow } from '../sync'
 import { NutritionSheet } from '../ui/NutritionSheet'
 import { CYCLE_WEEKS, DAYS, MOBILITY, NUTRITION, TECHNIQUE, WEEK_SLOTS, type DayId } from '../data/program'
 import { markBackup } from '../actions'
@@ -330,6 +330,7 @@ function SyncCard() {
   const st = useSyncExternalStore(onSyncStatus, getSyncStatus)
   const [key, setKey] = useState(getSyncKey())
   const [editing, setEditing] = useState(!getSyncKey())
+  const backupAt = st.state === 'busy' ? null : syncBackupAt()
   const tone = st.state === 'ok' ? 'text-lime' : st.state === 'error' ? 'text-rose' : 'text-mute'
   const label =
     st.state === 'off' ? 'выключена' : st.state === 'busy' ? 'синхронизирую…' : st.state === 'error' ? 'ошибка' : st.state === 'ok' ? ago(st.at) : 'ожидает'
@@ -365,7 +366,7 @@ function SyncCard() {
         </div>
       ) : (
         <div className="mt-2">
-          <p className="text-[13px] text-mute">Тренировки сохраняются в облако автоматически. Новый телефон — введи ключ, и всё подтянется.</p>
+          <p className="text-[13px] text-mute">Тренировки сохраняются в облако автоматически. Данные с разных устройств объединяются, ничего не затирается.</p>
           <div className="mt-3 grid grid-cols-2 gap-2">
             <Button kind="soft" onClick={() => void syncNow()}>
               Сейчас
@@ -374,6 +375,17 @@ function SyncCard() {
               Сменить ключ
             </Button>
           </div>
+          {backupAt && (
+            <button
+              onClick={async () => {
+                if (!confirm('Вернуть данные на этом устройстве к состоянию до последнего обновления из облака?')) return
+                await restoreSyncBackup()
+              }}
+              className="press mt-2 w-full py-1 text-center text-[13px] text-mute"
+            >
+              Откатить последнее обновление из облака ({new Date(backupAt).toLocaleString('ru-RU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })})
+            </button>
+          )}
         </div>
       )}
     </Card>

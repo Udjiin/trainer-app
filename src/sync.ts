@@ -1,8 +1,11 @@
-import { db, exportAll, importAll } from './db'
+import { recomputeStates } from './actions'
+import { db, exportAll, importAll, writeAll } from './db'
+import { mergeSnapshots, tombOf, wKey, type Snapshot } from './merge'
 
 /**
- * Синхронизация всей базы (кроме видео) одним снимком в Netlify Blobs через /api/sync.
- * Правило: побеждает более свежая сторона. Изменения на телефоне отправляются через пару секунд.
+ * Синхронизация всей базы одним снимком в Netlify Blobs через /api/sync.
+ * Правило: слияние по записям (см. merge.ts) — ничего не теряется, удаления не воскресают.
+ * Изменения отправляются через пару секунд.
  */
 
 const LS = {
@@ -10,6 +13,8 @@ const LS = {
   etag: 'sync-etag',
   changedAt: 'sync-changed-at',
   syncedAt: 'sync-synced-at',
+  backup: 'sync-backup',
+  backupAt: 'sync-backup-at',
 }
 
 export type SyncStatus = { state: 'off' | 'idle' | 'busy' | 'ok' | 'error'; at?: number; error?: string }
@@ -91,33 +96,44 @@ export function syncNow(): Promise<void> {
   return running
 }
 
-async function doSync() {
+async function doSync(attempt = 0): Promise<void> {
   setStatus({ state: 'busy', at: status.at })
   try {
     const res = await call('GET')
     if (!res.ok) throw new Error(await errorText(res))
-    const remote = (await res.json()) as { empty?: boolean; exportedAt?: string }
-    const remoteAt = remote.empty ? 0 : new Date(remote.exportedAt ?? 0).getTime()
-    const localAt = Number(localStorage.getItem(LS.changedAt)) || 0
+    const remote = (await res.json()) as { empty?: boolean; data?: Snapshot }
     const etag = res.headers.get('etag')
+    const local = (await exportAll()).data as unknown as Snapshot
+    const { data, pushNeeded, localChanged } = mergeSnapshots(local, remote.empty || !remote.data ? null : remote.data)
 
-    if (remoteAt > localAt) {
+    if (localChanged) {
+      // страховка: копия базы до применения облака — можно откатить в «Ещё»
+      try {
+        localStorage.setItem(LS.backup, JSON.stringify({ app: 'trainer', version: 1, exportedAt: new Date().toISOString(), data: local }))
+        localStorage.setItem(LS.backupAt, String(Date.now()))
+      } catch {
+        /* мало места — пропускаем */
+      }
       applyingRemote = true
       try {
-        await importAll(remote)
+        await writeAll(data as unknown as Record<string, unknown[]>)
+        await recomputeStates()
       } finally {
         applyingRemote = false
       }
-      localStorage.setItem(LS.changedAt, String(remoteAt))
-      if (etag) localStorage.setItem(LS.etag, etag)
-    } else if (localAt > remoteAt) {
+    }
+
+    const localAt = Number(localStorage.getItem(LS.changedAt)) || 0
+    const syncedAt = Number(localStorage.getItem(LS.syncedAt)) || 0
+    if (pushNeeded || localAt > syncedAt) {
       if (etag) localStorage.setItem(LS.etag, etag)
       else localStorage.removeItem(LS.etag)
       const snap = await exportAll()
-      snap.exportedAt = new Date(localAt).toISOString()
       const put = await call('PUT', snap)
       if (put.status === 412) {
+        // облако успело измениться — сливаем ещё раз
         localStorage.removeItem(LS.etag)
+        if (attempt < 2) return doSync(attempt + 1)
         throw new Error('Данные изменились на другом устройстве, повтори')
       }
       if (!put.ok) throw new Error(await errorText(put))
@@ -130,6 +146,28 @@ async function doSync() {
   } catch (e) {
     setStatus({ state: 'error', at: status.at, error: navigator.onLine ? (e as Error).message : 'Нет интернета' })
   }
+}
+
+/** Есть ли копия базы до последней синхронизации. */
+export function syncBackupAt(): number | null {
+  return Number(localStorage.getItem(LS.backupAt)) || null
+}
+
+/** Вернуть базу, какой она была до последнего применения облака. */
+export async function restoreSyncBackup() {
+  const raw = localStorage.getItem(LS.backup)
+  if (!raw) return
+  const backup = JSON.parse(raw) as { app: string; data: Snapshot }
+  // всё, что пришло из облака после копии, помечаем удалённым — иначе синк вернёт это обратно
+  const cur = (await exportAll()).data as unknown as Snapshot
+  const keep = new Set(backup.data.workouts.map((w) => wKey(w)))
+  const extra = cur.workouts.filter((w) => !keep.has(wKey(w))).map((w) => wKey(w))
+  const tomb = [...new Set([...tombOf(backup.data.meta), ...tombOf(cur.meta), ...extra])]
+  backup.data.meta = [...backup.data.meta.filter((m) => m.key !== 'tomb'), { key: 'tomb', value: tomb }]
+  await importAll(backup)
+  localStorage.removeItem(LS.backup)
+  localStorage.removeItem(LS.backupAt)
+  void syncNow()
 }
 
 /** Запуск: синк при открытии, возврате в приложение и появлении сети. */

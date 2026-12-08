@@ -35,6 +35,8 @@ export interface Workout {
   updatedAt?: number
   /** дней с прошлой тренировки, если перерыв 8+ (веса на первую тренировку ниже) */
   comeback?: number
+  /** короткая тренировка («мало времени») */
+  short?: boolean
 }
 
 export interface SetLog {
@@ -64,6 +66,14 @@ export interface ExerciseState {
   stall?: number
   lastKg?: number
   lastReps?: number
+  /** что тренер запомнил с прошлого раза — показывается в следующем плане */
+  memo?: string
+  /** сколько тренировок подряд проседает только последний подход */
+  tailFail?: number
+  /** добавка к отдыху, сек (после повторных срывов последнего подхода) */
+  restBonus?: number
+  /** тренировок подряд без повышения веса */
+  noUp?: number
 }
 
 export interface BodyMetric {

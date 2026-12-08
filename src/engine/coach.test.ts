@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { dayInfo, weekDates } from './calendar'
-import { adviseNextSet, e1rm, lightReason, planWorkout, preWorkoutTriggers, progressExercise, roundDown, subStartKg } from './coach'
+import { LAG_SESSIONS, adviseNextSet, e1rm, estimateMin, lightReason, planWorkout, preWorkoutTriggers, progressExercise, roundDown, subStartKg } from './coach'
 import { ALTS, EXERCISES } from '../data/program'
 import { HOWTO } from '../data/howto'
 import type { SetLog } from './types'
@@ -119,10 +119,26 @@ describe('progressExercise', () => {
     expect(d?.newKg).toBe(42.5)
   })
   it('присед недобор → тот же вес, второй подряд → −10%', () => {
+    const d1 = progressExercise(squat, [set(50, 8, 3), set(50, 5, 0), set(50, 5, 0)], undefined, ctx)!
+    expect(d1.newKg).toBe(50)
+    expect(d1.state.memo).toContain('не добрал')
+    const d2 = progressExercise(squat, [set(50, 8, 3), set(50, 5, 0), set(50, 5, 0)], d1.state, ctx)!
+    expect(d2.newKg).toBe(45)
+  })
+  it('проседает только последний подход: вес тот же, со второго раза отдых длиннее и тренер это помнит', () => {
     const d1 = progressExercise(squat, [set(50, 8, 3), set(50, 6, 0), set(50, 5, 0)], undefined, ctx)!
     expect(d1.newKg).toBe(50)
+    expect(d1.state.restBonus ?? 0).toBe(0)
     const d2 = progressExercise(squat, [set(50, 8, 3), set(50, 6, 0), set(50, 5, 0)], d1.state, ctx)!
-    expect(d2.newKg).toBe(45)
+    expect(d2.newKg).toBe(50)
+    expect(d2.state.restBonus).toBe(30)
+    const plan = planWorkout('lowerA', dayInfo('2026-12-28'), { squat: d2.state })
+    expect(plan.items[0].restSec).toBe(210)
+    expect(plan.items[0].note).toContain('Помню')
+    // взял верх — память и добавка к отдыху стираются
+    const d3 = progressExercise(squat, [set(50, 8, 3), set(50, 8, 3), set(50, 8, 3)], d2.state, ctx)!
+    expect(d3.state.restBonus).toBe(0)
+    expect(d3.state.memo).toBeUndefined()
   })
   it('двойная прогрессия: верх диапазона → +шаг', () => {
     const curl = lowerA.items[3]
@@ -282,5 +298,32 @@ describe('замена упражнения', () => {
         expect(HOWTO[id], id).toBeTruthy()
       }
     }
+  })
+})
+
+describe('мало времени и отстающее упражнение', () => {
+  it('короткая тренировка: базовые как есть, вспомогательные по 2 подхода суперсетами, ~40–50 мин', () => {
+    for (const day of ['upperA', 'lowerA', 'upperB', 'lowerB', 'upperC'] as const) {
+      const full = planWorkout(day, dayInfo('2026-12-28'), {})
+      const short = planWorkout(day, dayInfo('2026-12-28'), {}, false, {}, { short: true })
+      expect(short.short).toBe(true)
+      for (const [i, it] of short.items.entries()) {
+        if (it.exercise.main) expect(it.sets).toBe(full.items[i].sets)
+        else {
+          expect(it.sets).toBeLessThanOrEqual(2)
+          expect(it.baseSets).toBe(full.items[i].baseSets)
+        }
+      }
+      const m = estimateMin(short.items)
+      expect(m, day).toBeLessThanOrEqual(50)
+      expect(m).toBeLessThan(estimateMin(full.items))
+    }
+  })
+  it('упражнение без роста веса дольше всех — тренер предлагает замену', () => {
+    const states = { rdl: { exerciseId: 'rdl', weight: 50, failStreak: 0, noUp: LAG_SESSIONS + 1 }, squat: { exerciseId: 'squat', weight: 60, failStreak: 0, noUp: LAG_SESSIONS } } as never
+    const p = planWorkout('lowerA', dayInfo('2026-12-28'), states)
+    expect(p.laggard).toContain('Румынская тяга')
+    expect(p.laggard).toContain('замену')
+    expect(p.items[1].note).toContain('дольше остальных')
   })
 })

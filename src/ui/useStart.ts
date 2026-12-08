@@ -6,9 +6,9 @@ import { unlockAudio } from './hooks'
 /** Старт в одно касание: без анкет. */
 export function useStart() {
   const nav = useNavigate()
-  return async (date: string, dayId: DayId) => {
+  return async (date: string, dayId: DayId, short = false) => {
     unlockAudio()
-    const id = await startWorkout(date, dayId)
+    const id = await startWorkout(date, dayId, undefined, false, short)
     nav(`/workout/${id}`)
   }
 }

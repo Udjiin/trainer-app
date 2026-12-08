@@ -6,7 +6,7 @@ import { BENCH_GOAL, COOLDOWN, DAYS, MOBILITY, NUTRITION, PHASE_NAME, START_DATE
 import { db } from '../db'
 import { addDays, dayInfo, daysBetween, getOverrides, humanDate, isoDate, planShift, weekDates, weekdayShort } from '../engine/calendar'
 import { applyShift, resetShift } from '../actions'
-import { fmtKg, lightReason, planWorkout } from '../engine/coach'
+import { estimateMin, fmtKg, lightReason, planWorkout } from '../engine/coach'
 import { useCycleBase, useStates, useWorkouts } from '../ui/hooks'
 import { ExerciseSheet, ExerciseThumb } from '../ui/ExerciseSheet'
 import { setsText, weightText } from '../ui/format'
@@ -66,7 +66,9 @@ export function Today() {
   const gap = lastDone ? daysBetween(lastDone, today) : null
   const comeback = gap !== null && gap >= 8 ? gap : undefined
   const lightWhy = isTraining && !sel.isDeload ? lightReason(sel.slot as DayId, states) : null
-  const plan = isTraining ? planWorkout(sel.slot as DayId, { ...sel, benchBase: base, comeback }, states, !!lightWhy) : null
+  const [short, setShort] = useState(false)
+  const plan = isTraining ? planWorkout(sel.slot as DayId, { ...sel, benchBase: base, comeback }, states, !!lightWhy, {}, { short }) : null
+  const canShort = !!plan && !plan.light && !todayDone
   const newCycle = target.cycle > 1 && target.week === 1
   const bench = states.bench?.bestE1rm ?? 77
   const doneThisWeek = dates.filter(isDone).length
@@ -78,7 +80,7 @@ export function Today() {
       : !target.slot.startsWith('rest') && isDone(target.date)
         ? ['Сегодня отработал. Теперь белок и сон.']
         : !target.slot.startsWith('rest')
-          ? [lightWhy ?? (comeback ? `Перерыв ${comeback} дн. Сегодня веса чуть ниже, чтобы втянуться.` : null), newCycle ? `Цикл ${target.cycle}. База жима ${fmtKg(base)} кг, цель цикла ${fmtKg(cycleGoal(base))}. Веса пересчитаны.` : `${DAYS[target.slot as DayId].title}. ${target.isDeload ? 'Разгрузка — вдвое меньше подходов, вес тот же.' : 'Без отговорок.'}`, missed.length ? `Пропущено на этой неделе: ${missed.length}. Компенсируем.` : 'Неделя идёт по плану.'].filter((x): x is string => !!x)
+          ? [lightWhy ?? (comeback ? `Перерыв ${comeback} дн. Сегодня веса чуть ниже, чтобы втянуться.` : null), newCycle ? `Цикл ${target.cycle}. База жима ${fmtKg(base)} кг, цель цикла ${fmtKg(cycleGoal(base))}. Веса пересчитаны.` : `${DAYS[target.slot as DayId].title}. ${target.isDeload ? 'Разгрузка — вдвое меньше подходов, вес тот же.' : 'Без отговорок.'}`, sel.date === target.date ? plan?.laggard : null, missed.length ? `Пропущено на этой неделе: ${missed.length}. Компенсируем.` : 'Неделя идёт по плану.'].filter((x): x is string => !!x)
           : [target.slot === 'restPadel' ? 'Отдых или падел. Мобильность 15 минут — обязательно.' : 'День восстановления. 15 минут мобильности, белок 150+ г.']
 
   return (
@@ -161,9 +163,18 @@ export function Today() {
             </div>
             <div className="mt-1 text-[30px] font-bold leading-none">{plan.title}</div>
             <div className="mt-1.5 text-[15px] text-mute">
-              {plan.subtitle} · {plan.items.reduce((a, i) => a + i.sets, 0)} подх. · 60–75 мин
+              {plan.subtitle} · {plan.items.reduce((a, i) => a + i.sets, 0)} подх. · {plan.short ? `≈ ${estimateMin(plan.items)} мин` : '60–75 мин'}
             </div>
 
+            {canShort && !isFuture && (
+              <div className="mt-4 flex rounded-2xl bg-black/25 p-1">
+                {[false, true].map((v) => (
+                  <button key={String(v)} onClick={() => setShort(v)} className={cx('press h-9 flex-1 rounded-xl text-[14px] font-semibold', short === v ? 'bg-ink text-black' : 'text-mute')}>
+                    {v ? 'Мало времени' : 'Полная'}
+                  </button>
+                ))}
+              </div>
+            )}
             {/* главное действие — сразу под заголовком, без прокрутки */}
             {todayDone ? (
               <div className="mt-4 flex items-center justify-center gap-2 rounded-2xl bg-lime/15 py-4 font-semibold text-lime">
@@ -172,8 +183,8 @@ export function Today() {
             ) : isFuture ? (
               <div className="mt-4 rounded-2xl bg-black/25 py-4 text-center text-[15px] text-mute">Запланировано на {humanDate(sel.date)}</div>
             ) : (
-              <Button className="glow mt-4 w-full" onClick={() => start(sel.date, sel.slot as DayId)}>
-                <Icon name="play" size={18} /> {beforeStart ? 'Начать сейчас' : isSelToday ? 'Начать тренировку' : 'Сделать сегодня'}
+              <Button className="glow mt-4 w-full" onClick={() => start(sel.date, sel.slot as DayId, plan.short)}>
+                <Icon name="play" size={18} /> {beforeStart ? 'Начать сейчас' : plan.short ? 'Начать короткую' : isSelToday ? 'Начать тренировку' : 'Сделать сегодня'}
               </Button>
             )}
             {canSwap && (

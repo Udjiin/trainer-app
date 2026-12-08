@@ -11,7 +11,7 @@ export async function loadStates(): Promise<Record<string, ExerciseState>> {
 }
 
 export function planFor(w: Workout, states: Record<string, ExerciseState | undefined>): PlannedWorkout {
-  const plan = planWorkout(w.dayId, { week: w.week, cycle: w.cycle, isDeload: DELOAD_WEEKS.includes(w.week) && !w.test, isTest: w.test, benchBase: w.benchBase, comeback: w.comeback }, states, w.light, w.swaps ?? {})
+  const plan = planWorkout(w.dayId, { week: w.week, cycle: w.cycle, isDeload: DELOAD_WEEKS.includes(w.week) && !w.test, isTest: w.test, benchBase: w.benchBase, comeback: w.comeback }, states, w.light, w.swaps ?? {}, { short: w.short })
   const extra = w.extraSets
   if (!extra) return plan
   return { ...plan, items: plan.items.map((it) => (extra[it.slot] ? { ...it, sets: Math.max(1, it.sets + extra[it.slot]) } : it)) }
@@ -46,7 +46,7 @@ export async function cycleBase(cycle: number): Promise<number> {
 
 const DEFAULT_CHECKIN: Checkin = { sleep: 8, feel: 7, pain: 0 }
 
-export async function startWorkout(date: string, dayId: DayId, checkin: Checkin = DEFAULT_CHECKIN, light = false): Promise<number> {
+export async function startWorkout(date: string, dayId: DayId, checkin: Checkin = DEFAULT_CHECKIN, light = false, short = false): Promise<number> {
   const active = await db.workouts.where('status').equals('active').first()
   if (active?.id) return active.id
   const info = dayInfo(date)
@@ -69,6 +69,7 @@ export async function startWorkout(date: string, dayId: DayId, checkin: Checkin 
     swaps: {},
     skipped: [],
     comeback: gap !== null && gap >= 8 ? gap : undefined,
+    short: short || undefined,
   })
   return id as number
 }

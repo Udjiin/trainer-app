@@ -102,6 +102,10 @@ export interface PlannedWorkout {
   light: boolean
   test: boolean
   items: PlannedItem[]
+  /** короткая тренировка («мало времени») */
+  short?: boolean
+  /** совет по отстающему упражнению */
+  laggard?: string
 }
 
 function itemRir(pr: Prescription, week: number, phase: Phase): number | null {
@@ -118,6 +122,7 @@ export function planWorkout(
   states: Record<string, ExerciseState | undefined>,
   forceLight = false,
   swaps: Record<string, string> = {},
+  opts: { short?: boolean } = {},
 ): PlannedWorkout {
   const day = DAYS[dayId]
   const week = Math.max(1, info.week)
@@ -189,6 +194,7 @@ export function planWorkout(
         notes.push(`Лёгкий вариант: меньше подходов, вес ${kgLabel(ex, kg)} вместо ${fmtKg(was)}`)
       } else notes.push('Лёгкий вариант: меньше подходов')
     }
+    if (st?.memo && !light) notes.unshift(`Помню: ${st.memo}`)
     if (sub) notes.unshift(`Замена «${orig.short ?? orig.name}». Подходы и повторы по плану, вес и прогресс — свои`)
     if ((pr.guess || sub) && !st && kg) notes.push('Вес примерный: первый подход пробный, дальше подстрою')
     if (pr.superset) {
@@ -197,10 +203,71 @@ export function planWorkout(
       if (mx) notes.unshift(`Суперсет с «${mx.short ?? mx.name}»: подход здесь, сразу подход там, потом отдых`)
     }
     const warmup = warmupList(kg, !!ex.main) ?? undefined
-    return { exercise: ex, sets, baseSets: sets, repsMin, repsMax, rir, restSec: pr.restSec, kg, note: notes.join('. ') || undefined, superset: pr.superset, warmup, slot: pr.exerciseId, swappedFrom: sub ? orig : undefined }
+    const restSec = pr.restSec + (light ? 0 : st?.restBonus ?? 0)
+    if (!light && st?.restBonus && !st.memo) notes.push(`Отдых +${st.restBonus} с`)
+    return { exercise: ex, sets, baseSets: sets, repsMin, repsMax, rir, restSec, kg, note: notes.join('. ') || undefined, superset: pr.superset, warmup, slot: pr.exerciseId, swappedFrom: sub ? orig : undefined }
   })
 
-  return { dayId, title: day.title, subtitle: day.subtitle, week, light, test: false, items }
+  // отстающее упражнение: дольше всех без повышения веса
+  let laggard: string | undefined
+  if (!light) {
+    const lag = items
+      .map((it) => ({ it, n: states[it.exercise.id]?.noUp ?? 0 }))
+      .filter((x) => x.n >= LAG_SESSIONS && x.it.exercise.progression !== 'pullup' && !x.it.exercise.bodyweight)
+      .sort((a, b) => b.n - a.n)[0]
+    if (lag) {
+      const alt = (ALTS[lag.it.slot] ?? []).map(([id]) => EXERCISES[id]).find((e) => e && e.id !== lag.it.exercise.id && !items.some((o) => o.exercise.id === e.id))
+      const name = lag.it.exercise.short ?? lag.it.exercise.name
+      laggard = `${name} стоит на одном весе ${lag.n} тренировок — дольше остальных.${alt ? ` Для нового стимула возьми на 3–4 недели замену «${alt.short ?? alt.name}», потом вернёмся.` : ' Добирай повторы, вес не форсируй.'}`
+      lag.it.note = [lag.it.note, laggard].filter(Boolean).join('. ')
+    }
+  }
+
+  const out = opts.short && !light ? shorten(items) : items
+  return { dayId, title: day.title, subtitle: day.subtitle, week, light, test: false, items: out, short: !!opts.short && !light, laggard }
+}
+
+/** После скольких тренировок без роста веса упражнение считается отстающим. */
+export const LAG_SESSIONS = 5
+
+/**
+ * Короткая тренировка: базовые — как по плану, вспомогательные — по 2 подхода суперсетами по два.
+ * Подходов по программе (baseSets) остаётся прежнее число — поэтому веса вспомогательных не растут и не падают.
+ */
+export function shorten(items: PlannedItem[]): PlannedItem[] {
+  const res = items.map((it) => ({ ...it }))
+  const acc = res.filter((it) => !it.exercise.main)
+  // пары: существующие суперсеты остаются, остальные складываем по порядку
+  const free = acc.filter((it) => !it.superset)
+  for (let i = 0; i + 1 < free.length; i += 2) {
+    free[i].superset = `short${i}`
+    free[i + 1].superset = `short${i}`
+  }
+  for (const it of acc) {
+    it.sets = Math.min(it.sets, 2)
+    it.restSec = Math.min(it.restSec, 75)
+    const mate = it.superset ? res.find((o) => o !== it && o.superset === it.superset) : undefined
+    const keep = (it.note ?? '').split('. ').filter((x) => x && !x.startsWith('Суперсет с'))
+    it.note = [mate ? `Мало времени: суперсет с «${mate.exercise.short ?? mate.exercise.name}», 2 подхода` : 'Мало времени: 2 подхода', ...keep].join('. ')
+  }
+  return res
+}
+
+/** Примерная длительность тренировки в минутах (с разминкой 8 мин). */
+export function estimateMin(items: PlannedItem[]): number {
+  let sec = 8 * 60
+  const seen = new Set<string>()
+  for (const it of items) {
+    const work = it.exercise.perSide ? 90 : 45
+    if (it.superset) {
+      if (seen.has(it.superset)) continue
+      seen.add(it.superset)
+      const mates = items.filter((o) => o.superset === it.superset)
+      const n = Math.max(...mates.map((m) => m.sets))
+      sec += n * (mates.reduce((a, m) => a + (m.exercise.perSide ? 90 : 45) + 15, 0) + it.restSec)
+    } else sec += it.sets * (work + it.restSec)
+  }
+  return Math.round(sec / 60 / 5) * 5
 }
 
 // ---------- внутри тренировки ----------
@@ -303,6 +370,9 @@ export function progressExercise(
   const repsNow = counted.reduce((a, s) => a + s.reps, 0)
   const sameAsBefore = base.lastKg !== undefined && base.lastReps !== undefined && work === base.lastKg && repsNow <= base.lastReps
   const stall = sameAsBefore && enough ? (base.stall ?? 0) + 1 : 0
+  // срыв только в последнем подходе: все прошлые подходы взяли низ диапазона
+  const tail = enough && counted.length >= 2 && counted.slice(0, -1).every((s) => s.reps >= item.repsMin) && counted[counted.length - 1].reps < item.repsMin
+  const tailFail = tail ? (base.tailFail ?? 0) + 1 : 0
   const allEasy = enough && item.rir !== null && counted.every((s) => s.rir !== null && s.rir >= item.rir! + 2 && s.reps >= item.repsMin)
 
   const out = (action: ProgressDecision['action'], newKg: number | null, reason: string, patch: Partial<ExerciseState> = {}) => ({
@@ -313,13 +383,28 @@ export function progressExercise(
     reason,
     e1rm: best,
     pr,
-    state: { ...base, weight: newKg, bestE1rm, updatedAt: Date.now(), struggle, stall, lastKg: work, lastReps: repsNow, ...patch },
+    state: {
+      ...base,
+      weight: newKg,
+      bestE1rm,
+      updatedAt: Date.now(),
+      struggle,
+      stall,
+      lastKg: work,
+      lastReps: repsNow,
+      tailFail,
+      // память тренера: по умолчанию стирается, остаётся только то, что задано явно
+      memo: undefined,
+      noUp: action === 'increase' || action === 'decrease' ? 0 : (base.noUp ?? 0) + 1,
+      restBonus: action === 'increase' ? 0 : base.restBonus,
+      ...patch,
+    },
   })
 
-  if (ctx.light) return out('keep', base.weight ?? work, 'Лёгкая тренировка — веса не трогаем.', { struggle: 0, stall: base.stall, lastKg: base.lastKg, lastReps: base.lastReps })
+  if (ctx.light) return out('keep', base.weight ?? work, 'Лёгкая тренировка — веса не трогаем.', { struggle: 0, stall: base.stall, lastKg: base.lastKg, lastReps: base.lastReps, tailFail: base.tailFail, memo: base.memo, noUp: base.noUp })
   if (painStop) {
     const kg = lowerKg(work, 0.2, step)
-    return out('keep', kg, `Была боль 4+. Следующий раз ${kgLabel(ex, kg)}, смотрим на ощущения.`, { failStreak: 0 })
+    return out('keep', kg, `Была боль 4+. Следующий раз ${kgLabel(ex, kg)}, смотрим на ощущения.`, { failStreak: 0, memo: 'в прошлый раз была боль — вес ниже, следи за ощущениями' })
   }
 
   switch (ex.progression) {
@@ -338,16 +423,26 @@ export function progressExercise(
         return out('increase', work + 2 * step, `Все подходы легко. Разгоняемся: следующий раз ${kgLabel(ex, work + 2 * step)} (+${fmtKg(2 * step)} кг).`, { failStreak: 0 })
       if (!top && stall >= 3 && work > 0 && step > 0) {
         const kg = lowerKg(work, 0.1, step)
-        return out('decrease', kg, `Плато: 3 тренировки без роста. ${downText(ex, work, kg)} и разгоняемся заново — так ломают застой.`, { failStreak: 0, stall: 0 })
+        return out('decrease', kg, `Плато: 3 тренировки без роста. ${downText(ex, work, kg)} и разгоняемся заново — так ломают застой.`, { failStreak: 0, stall: 0, memo: 'вес снижен из-за плато — работай чисто, разгоняемся заново' })
       }
       if (top && step > 0) return out('increase', work + step, `Верх диапазона взят. Следующий раз ${kgLabel(ex, work + step)} (+${fmtKg(step)} кг), снова с низа.`, { failStreak: 0 })
+      if (tail && step > 0) {
+        if (tailFail >= 2) {
+          const bonus = Math.min(60, (base.restBonus ?? 0) + 30)
+          return out('keep', work, `Второй раз подряд проседает только последний подход. Вес тот же, отдых +${bonus} с — сил хватит до конца.`, {
+            restBonus: bonus,
+            memo: `последний подход проседал два раза подряд. Отдых на ${bonus} с длиннее — добери его`,
+          })
+        }
+        return out('keep', work, 'Не добрал только последний подход. Вес тот же.', { memo: 'в прошлый раз не добрал последний подход — береги силы на него' })
+      }
       if (hit || !enough) return out('keep', work, `Держим вес, пока не возьмёшь ${item.repsMax} во всех подходах.`, { failStreak: hit ? 0 : base.failStreak })
       const fs = base.failStreak + 1
       if (fs >= 2) {
         const kg = lowerKg(work, 0.1, step)
-        return out('decrease', kg, `Второй раз не добрал низ диапазона. ${downText(ex, work, kg)} и снова вверх.`, { failStreak: 0 })
+        return out('decrease', kg, `Второй раз не добрал низ диапазона. ${downText(ex, work, kg)} и снова вверх.`, { failStreak: 0, memo: 'вес снижен после двух недоборов — работай чисто' })
       }
-      return out('keep', work, 'Не добрал. Повторяем вес.', { failStreak: fs })
+      return out('keep', work, 'Не добрал. Повторяем вес.', { failStreak: fs, memo: `в прошлый раз не добрал до ${item.repsMin} — сегодня цель добрать во всех подходах` })
     }
   }
 }

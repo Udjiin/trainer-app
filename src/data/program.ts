@@ -33,6 +33,8 @@ export interface Exercise {
   bodyweight?: boolean
   /** базовое упражнение со штангой: во вкатывание остаётся 3 подхода */
   main?: boolean
+  /** стартовый вес для замены, если пересчитать от исходного нельзя */
+  defaultKg?: number
 }
 
 export interface Prescription {
@@ -95,6 +97,35 @@ export const EXERCISES: Record<string, Exercise> = {
   reverseFly: { id: 'reverseFly', name: 'Обратная разводка в тренажёре', short: 'Задняя дельта', group: 'reardelt', progression: 'double', stepKg: 2.5 },
   barbellCurl: { id: 'barbellCurl', name: 'Сгибания штанги стоя', short: 'Бицепс со штангой', group: 'arms', progression: 'double', stepKg: 2.5 },
   frenchPress: { id: 'frenchPress', name: 'Французский жим лёжа (EZ-гриф)', short: 'Французский жим', group: 'arms', progression: 'double', stepKg: 2.5 },
+
+  // ---- замены (своё фото, инструкция, вес и прогрессия) ----
+  smithBench: { id: 'smithBench', name: 'Жим лёжа в Смите', short: 'Жим в Смите', group: 'hpress', progression: 'double', stepKg: 2.5, defaultKg: 50 },
+  dbBench: { id: 'dbBench', name: 'Жим гантелей лёжа', short: 'Жим гантелей', group: 'hpress', progression: 'double', stepKg: 2, dumbbellPair: true, defaultKg: 22 },
+  machineChest: { id: 'machineChest', name: 'Жим от груди в тренажёре', short: 'Жим в тренажёре', group: 'hpress', progression: 'double', stepKg: 5, defaultKg: 50 },
+  inclineBarbell: { id: 'inclineBarbell', name: 'Жим штанги на наклонной', short: 'Наклонный жим штанги', group: 'incline', progression: 'double', stepKg: 2.5, defaultKg: 40 },
+  smithIncline: { id: 'smithIncline', name: 'Жим на наклонной в Смите', short: 'Наклонный в Смите', group: 'incline', progression: 'double', stepKg: 2.5, defaultKg: 40 },
+  militaryPress: { id: 'militaryPress', name: 'Армейский жим стоя', short: 'Армейский жим', group: 'vpress', progression: 'double', stepKg: 2.5, defaultKg: 35 },
+  machineShoulder: { id: 'machineShoulder', name: 'Жим вверх в тренажёре', short: 'Жим вверх в тренажёре', group: 'vpress', progression: 'double', stepKg: 5, defaultKg: 40 },
+  closeLatPulldown: { id: 'closeLatPulldown', name: 'Тяга верхнего блока узким хватом', short: 'Верхний блок узко', group: 'vpull', progression: 'double', stepKg: 5, defaultKg: 60 },
+  machineRow: { id: 'machineRow', name: 'Тяга в рычажном тренажёре', short: 'Тяга в тренажёре', group: 'hpull', progression: 'double', stepKg: 5, defaultKg: 40 },
+  overheadTri: { id: 'overheadTri', name: 'Разгибания из-за головы на блоке', short: 'Трицепс из-за головы', group: 'arms', progression: 'double', stepKg: 2.5, defaultKg: 15 },
+  dbCurl: { id: 'dbCurl', name: 'Сгибания с гантелями стоя', short: 'Бицепс с гантелями', group: 'arms', progression: 'double', stepKg: 1, dumbbellPair: true, defaultKg: 10 },
+  hammerCurl: { id: 'hammerCurl', name: 'Молотки с гантелями', short: 'Молотки', group: 'arms', progression: 'double', stepKg: 1, dumbbellPair: true, defaultKg: 12 },
+  cableCurl: { id: 'cableCurl', name: 'Сгибания на нижнем блоке', short: 'Бицепс на блоке', group: 'arms', progression: 'double', stepKg: 2.5, defaultKg: 20 },
+  rearDeltDb: { id: 'rearDeltDb', name: 'Махи гантелями в наклоне', short: 'Махи в наклоне', group: 'reardelt', progression: 'double', stepKg: 1, dumbbellPair: true, defaultKg: 6 },
+  cableLateral: { id: 'cableLateral', name: 'Отведение руки на нижнем блоке', short: 'Махи на блоке', group: 'other', progression: 'double', stepKg: 2.5, perSide: true, defaultKg: 5 },
+  smithSquat: { id: 'smithSquat', name: 'Приседания в Смите', short: 'Присед в Смите', group: 'squat', progression: 'double', stepKg: 2.5, defaultKg: 40 },
+  hackSquat: { id: 'hackSquat', name: 'Гакк-приседания в тренажёре', short: 'Гакк-присед', group: 'squat', progression: 'double', stepKg: 5, defaultKg: 40 },
+  gobletSquat: { id: 'gobletSquat', name: 'Гоблет-присед с гантелью', short: 'Гоблет-присед', group: 'squat', progression: 'double', stepKg: 2, defaultKg: 20 },
+  dbRdl: { id: 'dbRdl', name: 'Румынская тяга с гантелями', short: 'Румынская с гантелями', group: 'hinge', progression: 'double', stepKg: 2, dumbbellPair: true, defaultKg: 16 },
+  dbLunge: { id: 'dbLunge', name: 'Выпады с гантелями', short: 'Выпады', group: 'single', progression: 'double', stepKg: 2, perSide: true, dumbbellPair: true, defaultKg: 10 },
+  stepUp: { id: 'stepUp', name: 'Зашагивания на тумбу с гантелями', short: 'Зашагивания', group: 'single', progression: 'double', stepKg: 2, perSide: true, dumbbellPair: true, defaultKg: 8 },
+  seatedLegCurl: { id: 'seatedLegCurl', name: 'Сгибание ног сидя', short: 'Сгибание сидя', group: 'hams', progression: 'double', stepKg: 5, defaultKg: 30 },
+  seatedCalf: { id: 'seatedCalf', name: 'Подъём на носки сидя', short: 'Икры сидя', group: 'other', progression: 'double', stepKg: 5, defaultKg: 30 },
+  legPressCalf: { id: 'legPressCalf', name: 'Икры в тренажёре для жима ногами', short: 'Икры в жиме ногами', group: 'other', progression: 'double', stepKg: 10, defaultKg: 80 },
+  machineCrunch: { id: 'machineCrunch', name: 'Скручивания в тренажёре', short: 'Пресс в тренажёре', group: 'core', progression: 'double', stepKg: 5, defaultKg: 30 },
+  kneeRaise: { id: 'kneeRaise', name: 'Подъём коленей в упоре на локтях', short: 'Колени в упоре', group: 'core', progression: 'double', stepKg: 0, bodyweight: true, defaultKg: 0 },
+
   /** старое объединённое упражнение — осталось для истории */
   armsSuperset: { id: 'armsSuperset', name: 'Суперсет: сгибания штанги + французский жим', short: 'Суперсет на руки', group: 'arms', progression: 'double', stepKg: 2.5 },
 }
@@ -242,21 +273,39 @@ export const START_E1RM = 77
 export const BODY_START = 81
 export const BODY_GOAL: [number, number] = [85, 90]
 
-/** Замены по группам движения. */
-export const SUBSTITUTES: Record<MovementGroup, string[]> = {
-  hpress: ['Жим в Смите', 'Жим гантелей лёжа', 'Отжимания с весом'],
-  incline: ['Жим штанги на наклонной', 'Разводка гантелей на наклонной', 'Кроссовер снизу вверх'],
-  vpress: ['Армейский жим стоя', 'Жим в тренажёре', 'Жим Ландмайна'],
-  vpull: ['Тяга верхнего блока', 'Тяга в рычажном тренажёре'],
-  hpull: ['Тяга горизонтального блока', 'Тяга гантели одной рукой', 'Тяга в тренажёре'],
-  squat: ['Гоблет-присед', 'Присед в Смите', 'Хакк-присед', 'Жим ногами'],
-  hinge: ['Становая с плинтов', 'Румынская с гантелями', 'Гиперэкстензия с весом'],
-  single: ['Выпады в ходьбе', 'Зашагивания на тумбу'],
-  hams: ['Скандинавские сгибания', 'Румынская на одной ноге'],
-  reardelt: ['Обратные махи гантелями в наклоне', 'Тяга каната к лицу'],
-  core: ['Подъём ног в висе', 'Скручивания на скамье', 'Подъём коленей в упоре на локтях'],
-  arms: ['Аналог на блоке', 'Аналог с гантелями'],
-  other: ['Аналог в тренажёре', 'Аналог с гантелями'],
+/**
+ * Замены для каждого упражнения: [id замены, коэффициент веса от исходного].
+ * Коэффициент нужен для первого раза: дальше у замены свой вес и своя прогрессия.
+ * null — вес не пересчитывается (берётся defaultKg замены).
+ */
+export const ALTS: Record<string, [string, number | null][]> = {
+  bench: [['smithBench', 0.9], ['dbBench', 0.36], ['machineChest', 0.9]],
+  pauseBench: [['smithBench', 1], ['dbBench', 0.4], ['machineChest', 1]],
+  closeGrip: [['smithBench', 1], ['dbBench', 0.4], ['machineChest', 1]],
+  inclineDb: [['inclineBarbell', 2], ['smithIncline', 2]],
+  seatedDbPress: [['militaryPress', 2.2], ['machineShoulder', 2.5]],
+  pullup: [['latPulldown', null], ['closeLatPulldown', null]],
+  neutralPullup: [['closeLatPulldown', null], ['latPulldown', null]],
+  latPulldown: [['closeLatPulldown', 0.9], ['pullup', null]],
+  chestRow: [['cableRow', 1.5], ['machineRow', 1.3], ['oneArmRow', 0.8]],
+  cableRow: [['machineRow', 0.8], ['chestRow', 0.6], ['oneArmRow', 0.5]],
+  triPushdown: [['overheadTri', 0.75], ['frenchPress', 1]],
+  frenchPress: [['overheadTri', 1], ['triPushdown', 1]],
+  barbellCurl: [['dbCurl', 0.4], ['cableCurl', 1], ['hammerCurl', 0.45]],
+  inclineCurl: [['dbCurl', 1.1], ['hammerCurl', 1.2], ['cableCurl', 2]],
+  facePull: [['reverseFly', 1], ['rearDeltDb', 0.3]],
+  reverseFly: [['facePull', 1], ['rearDeltDb', 0.25]],
+  lateralRaise: [['cableLateral', 0.6]],
+  squat: [['smithSquat', 1], ['hackSquat', 1], ['gobletSquat', 0.5], ['legPress', 2.5]],
+  legPress: [['hackSquat', 0.5], ['smithSquat', 0.5]],
+  rdl: [['dbRdl', 0.4], ['backExt', null]],
+  backExt: [['dbRdl', null], ['rdl', null]],
+  bulgarian: [['dbLunge', 1], ['stepUp', 1]],
+  legCurl: [['seatedLegCurl', 1]],
+  legExt: [['legPress', null], ['gobletSquat', null]],
+  calfRaise: [['seatedCalf', 0.75], ['legPressCalf', 2]],
+  cableCrunch: [['machineCrunch', 1], ['hangingLeg', null], ['kneeRaise', null]],
+  hangingLeg: [['kneeRaise', null], ['cableCrunch', null], ['machineCrunch', null]],
 }
 
 export const TECHNIQUE: { id: string; title: string; points: string[] }[] = [

@@ -1,11 +1,11 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Navigate, useNavigate, useParams } from 'react-router-dom'
-import { cancelWorkout, changeSets, deleteSet, editSet, finishWorkout, logSet, planFor, updateWorkout } from '../actions'
-import { HOWTO } from '../data/howto'
-import { SUBSTITUTES } from '../data/program'
+import { cancelWorkout, changeSets, deleteSet, editSet, finishWorkout, logSet, planFor, swapExercise, updateWorkout } from '../actions'
+import { HOWTO, exImg } from '../data/howto'
+import { ALTS, DAYS, EXERCISES } from '../data/program'
 import { db } from '../db'
-import { adviseNextSet, e1rm, fmtKg, kgLabel, stepFor, type Advice, type PlannedItem } from '../engine/coach'
+import { adviseNextSet, e1rm, fmtKg, kgLabel, stepFor, subStartKg, type Advice, type PlannedItem } from '../engine/coach'
 import type { SetLog } from '../engine/types'
 import { beep, unlockAudio, useNow, useStates, useWakeLock } from '../ui/hooks'
 import { ExercisePhotos, ExerciseSheet } from '../ui/ExerciseSheet'
@@ -31,6 +31,8 @@ export function WorkoutScreen() {
   const sets = useLiveQuery(() => db.sets.where('workoutId').equals(id).sortBy('at'), [id]) ?? []
   const states = useStates()
   const plan = useMemo(() => (workout ? planFor(workout, states) : null), [workout, states])
+  // план без замен — чтобы показать вес исходного упражнения в списке замен
+  const basePlan = useMemo(() => (workout ? planFor({ ...workout, swaps: {} }, states) : null), [workout, states])
   const now = useNow(500)
   useWakeLock(true)
 
@@ -63,16 +65,17 @@ export function WorkoutScreen() {
     const base = plan?.items ?? []
     const ord = workout?.order
     if (!ord?.length) return base
-    const pos = (id: string) => (ord.includes(id) ? ord.indexOf(id) : 999)
-    return [...base].sort((a, b) => pos(a.exercise.id) - pos(b.exercise.id))
+    const pos = (it: PlannedItem) => (ord.includes(it.slot) ? ord.indexOf(it.slot) : ord.includes(it.exercise.id) ? ord.indexOf(it.exercise.id) : 999)
+    return [...base].sort((a, b) => pos(a) - pos(b))
   }, [plan, workout?.order])
   const skipped = workout?.skipped ?? []
-  const isComplete = (it: PlannedItem) => (byEx[it.exercise.id]?.length ?? 0) >= it.sets || skipped.includes(it.exercise.id)
+  const isSkipped = (it: PlannedItem) => skipped.includes(it.slot) || skipped.includes(it.exercise.id)
+  const isComplete = (it: PlannedItem) => (byEx[it.exercise.id]?.length ?? 0) >= it.sets || isSkipped(it)
   const firstOpen = items.findIndex((it) => !isComplete(it))
   const cur = idx ?? (firstOpen === -1 ? Math.max(0, items.length - 1) : firstOpen)
   const item = items[cur]
   const done = item ? byEx[item.exercise.id] ?? [] : []
-  const totalSets = items.reduce((a, i) => a + (skipped.includes(i.exercise.id) ? 0 : i.sets), 0)
+  const totalSets = items.reduce((a, i) => a + (isSkipped(i) ? 0 : i.sets), 0)
   const allDone = items.length > 0 && firstOpen === -1
 
   // прошлый раз по этому упражнению
@@ -130,8 +133,13 @@ export function WorkoutScreen() {
   if (workout.status === 'done') return <Navigate to={`/summary/${id}`} replace />
 
   const elapsed = Math.floor((now - workout.startedAt) / 1000)
-  const swapName = item ? workout.swaps[item.exercise.id] : undefined
-  const exName = (it: PlannedItem) => workout.swaps[it.exercise.id] ?? it.exercise.short ?? it.exercise.name
+  // старые замены (до v4.5) хранились текстом: только название, без своего плана
+  const legacyName = (it: PlannedItem) => {
+    const v = workout.swaps?.[it.slot]
+    return v && !EXERCISES[v] ? v : undefined
+  }
+  const swapName = item ? legacyName(item) : undefined
+  const exName = (it: PlannedItem) => legacyName(it) ?? it.exercise.short ?? it.exercise.name
   const unit = item?.exercise.unit === 'm' ? 'метры' : item?.exercise.unit === 's' ? 'секунды' : 'повторы'
 
   const recordSet = async () => {
@@ -158,13 +166,13 @@ export function WorkoutScreen() {
     const adv = adviseNextSet(item, { ...s, at: Date.now() })
     setAdvice((a) => ({ ...a, [item.exercise.id]: adv }))
     if (adv.kind === 'stop') {
-      await updateWorkout(id, { skipped: [...skipped, item.exercise.id] })
+      await updateWorkout(id, { skipped: [...skipped, item.slot] })
       return
     }
     // суперсет: подход одного, сразу подход другого, потом отдых
     if (item.superset) {
       const count = (it: PlannedItem) => (byEx[it.exercise.id]?.length ?? 0) + (it === item ? 1 : 0)
-      const open = items.filter((it) => it.superset === item.superset && !skipped.includes(it.exercise.id) && count(it) < it.sets)
+      const open = items.filter((it) => it.superset === item.superset && !isSkipped(it) && count(it) < it.sets)
       if (open.length) {
         const next = open.reduce((a, b) => (count(b) < count(a) ? b : a))
         setIdx(items.indexOf(next))
@@ -189,7 +197,7 @@ export function WorkoutScreen() {
     setAdvice((a) => ({ ...a, [lastLogged.item.exercise.id]: adv }))
     setLastLogged({ ...lastLogged, set })
     if (adv.kind === 'stop') {
-      await updateWorkout(id, { skipped: [...skipped, lastLogged.item.exercise.id] })
+      await updateWorkout(id, { skipped: [...skipped, lastLogged.item.slot] })
       setIdx(null)
     } else if (adv.kind === 'swap') {
       // замена — для того упражнения, которое болит (в суперсете это может быть не текущее)
@@ -212,8 +220,8 @@ export function WorkoutScreen() {
 
   const postpone = async () => {
     if (!item) return
-    const order = items.map((i) => i.exercise.id).filter((x) => x !== item.exercise.id)
-    order.push(item.exercise.id)
+    const order = items.map((i) => i.slot).filter((x) => x !== item.slot)
+    order.push(item.slot)
     await updateWorkout(id, { order })
     setIdx(null)
   }
@@ -221,7 +229,7 @@ export function WorkoutScreen() {
 
   const skip = async () => {
     if (!item) return
-    await updateWorkout(id, { skipped: [...skipped, item.exercise.id] })
+    await updateWorkout(id, { skipped: [...skipped, item.slot] })
     setIdx(null)
   }
 
@@ -254,7 +262,7 @@ export function WorkoutScreen() {
         <div className="no-scrollbar -mx-4 mt-2.5 flex gap-2 overflow-x-auto px-4">
           {items.map((it, i) => {
             const c = isComplete(it)
-            const sk = skipped.includes(it.exercise.id)
+            const sk = isSkipped(it)
             return (
               <button
                 key={it.exercise.id}
@@ -279,7 +287,7 @@ export function WorkoutScreen() {
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
                 <h2 className="text-[26px] font-bold leading-tight">{swapName ?? item.exercise.name}</h2>
-                {swapName && <div className="text-[13px] text-mute">замена: {item.exercise.name}</div>}
+                {(swapName || item.swappedFrom) && <div className="text-[13px] text-mute">замена: {(item.swappedFrom ?? item.exercise).name}</div>}
               </div>
             </div>
             <div className="mt-3 flex items-stretch gap-3">
@@ -408,13 +416,13 @@ export function WorkoutScreen() {
           {/* второстепенные действия — под подходами, чтобы не отодвигать ввод */}
           <div className="grid grid-cols-5 gap-1.5">
             {[
-              { label: '−\u2009подход', icon: null, on: () => changeSets(workout, item.exercise.id, -1), off: item.sets <= Math.max(1, done.length) },
+              { label: '−\u2009подход', icon: null, on: () => changeSets(workout, item.slot, -1), off: item.sets <= Math.max(1, done.length) },
               {
                 label: '+\u2009подход',
                 icon: null,
                 on: () => {
-                  if (isComplete(item) && !skipped.includes(item.exercise.id)) setIdx(cur)
-                  changeSets(workout, item.exercise.id, 1)
+                  if (isComplete(item) && !isSkipped(item)) setIdx(cur)
+                  changeSets(workout, item.slot, 1)
                 },
                 off: false,
               },
@@ -523,36 +531,88 @@ export function WorkoutScreen() {
 
 
       {item && (
-        <Sheet open={swapOpen} onClose={() => setSwapOpen(false)} title="Замена">
-          <p className="mb-3 text-[14px] text-mute">Из той же группы движения. Причины: занято, нет оборудования, дискомфорт.</p>
-          <div className="space-y-2 pb-4">
-            {[item.exercise.name, ...SUBSTITUTES[item.exercise.group]].map((n, i) => (
-              <button
-                key={n}
-                onClick={async () => {
-                  const swaps = { ...workout.swaps }
-                  if (i === 0) delete swaps[item.exercise.id]
-                  else swaps[item.exercise.id] = n
-                  await updateWorkout(id, { swaps })
-                  setSwapOpen(false)
-                }}
-                className={cx(
-                  'press flex w-full items-center justify-between rounded-2xl px-4 py-3.5 text-left text-[16px]',
-                  (swapName ?? item.exercise.name) === n ? 'bg-lime text-black' : 'bg-card2',
-                )}
-              >
-                {n}
-                {i === 0 && <span className="text-[12px] opacity-60">по плану</span>}
-              </button>
-            ))}
-          </div>
-        </Sheet>
+        <SwapSheet
+          open={swapOpen}
+          onClose={() => setSwapOpen(false)}
+          item={item}
+          dayIds={DAYS[workout.dayId].items.map((p) => p.exerciseId)}
+          states={states}
+          origKg={basePlan?.items.find((it) => it.slot === item.slot)?.kg ?? null}
+          doneCount={done.length}
+          onPick={async (subId) => {
+            await swapExercise(workout, item.slot, subId)
+            setSwapOpen(false)
+          }}
+        />
       )}
 
       <EditSetSheet set={editing} item={items.find((it) => it.exercise.id === editing?.exerciseId)} onClose={() => setEditing(null)} />
 
       {item && <ExerciseSheet id={howOpen ? item.exercise.id : null} swapName={swapName} onClose={() => setHowOpen(false)} />}
     </div>
+  )
+}
+
+/** Замена: своё фото, инструкция и вес у каждого варианта. Подходы и повторы — как по плану. */
+function SwapSheet({
+  open,
+  onClose,
+  item,
+  dayIds,
+  states,
+  origKg,
+  doneCount,
+  onPick,
+}: {
+  open: boolean
+  onClose: () => void
+  item: PlannedItem
+  dayIds: string[]
+  states: Record<string, { weight: number | null } | undefined>
+  origKg: number | null
+  doneCount: number
+  onPick: (subId: string | null) => void
+}) {
+  const origId = item.slot
+  // не предлагаем то, что уже есть в этой тренировке
+  const alts = (ALTS[origId] ?? []).filter(([id]) => !dayIds.includes(id) && EXERCISES[id])
+  const kgFor = (id: string): number | null => {
+    if (id === origId) return origKg
+    const st = states[id]?.weight
+    if (st != null) return st
+    return subStartKg(origId, EXERCISES[id], origKg)
+  }
+  const rows: { id: string; tag?: string }[] = [{ id: origId, tag: 'по плану' }, ...alts.map(([id]) => ({ id, tag: states[id] ? undefined : 'вес примерный' }))]
+  return (
+    <Sheet open={open} onClose={onClose} title="Замена">
+      <p className="-mt-1 mb-3 text-[14px] leading-snug text-mute">Подходы и повторы — как по плану. У замены свой вес и своя история.</p>
+      {doneCount > 0 && <p className="-mt-1 mb-3 text-[13px] text-ember">Сделанные подходы останутся в истории «{item.exercise.short ?? item.exercise.name}».</p>}
+      <div className="space-y-2 pb-4">
+        {rows.map(({ id, tag }) => {
+          const ex = EXERCISES[id]
+          const kg = kgFor(id)
+          const on = item.exercise.id === id
+          return (
+            <button
+              key={id}
+              onClick={() => onPick(id === origId ? null : id)}
+              className={cx('press flex w-full items-center gap-3 rounded-2xl p-2 pr-4 text-left', on ? 'bg-lime text-black' : 'bg-card2')}
+            >
+              {HOWTO[id] ? <img src={exImg(id, 1)} alt="" className="h-14 w-14 shrink-0 rounded-xl bg-white object-cover" /> : <span className="h-14 w-14 shrink-0 rounded-xl bg-card" />}
+              <span className="min-w-0 flex-1">
+                <span className="block text-[16px] font-medium leading-tight">{ex.name}</span>
+                <span className={cx('mt-0.5 block text-[13px]', on ? 'text-black/60' : 'text-mute')}>
+                  {ex.bodyweight && !kg ? 'свой вес' : kg != null ? kgLabel(ex, kg) : 'вес подберём'}
+                  {tag && <> · {tag}</>}
+                </span>
+              </span>
+              {on && <Icon name="check" size={18} />}
+            </button>
+          )
+        })}
+        {!alts.length && <p className="px-1 text-[14px] text-mute">Для этого упражнения замен нет. Можно пропустить его.</p>}
+      </div>
+    </Sheet>
   )
 }
 

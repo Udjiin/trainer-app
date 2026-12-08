@@ -11,13 +11,21 @@ export async function loadStates(): Promise<Record<string, ExerciseState>> {
 }
 
 export function planFor(w: Workout, states: Record<string, ExerciseState | undefined>): PlannedWorkout {
-  const plan = planWorkout(w.dayId, { week: w.week, cycle: w.cycle, isDeload: DELOAD_WEEKS.includes(w.week) && !w.test, isTest: w.test, benchBase: w.benchBase, comeback: w.comeback }, states, w.light)
+  const plan = planWorkout(w.dayId, { week: w.week, cycle: w.cycle, isDeload: DELOAD_WEEKS.includes(w.week) && !w.test, isTest: w.test, benchBase: w.benchBase, comeback: w.comeback }, states, w.light, w.swaps ?? {})
   const extra = w.extraSets
   if (!extra) return plan
-  return { ...plan, items: plan.items.map((it) => (extra[it.exercise.id] ? { ...it, sets: Math.max(1, it.sets + extra[it.exercise.id]) } : it)) }
+  return { ...plan, items: plan.items.map((it) => (extra[it.slot] ? { ...it, sets: Math.max(1, it.sets + extra[it.slot]) } : it)) }
 }
 
-/** Добавить (+1) или убрать (−1) подход у упражнения в текущей тренировке. */
+/** Заменить упражнение в тренировке (slot — id по программе). subId = null — вернуть исходное. */
+export async function swapExercise(w: Workout, slot: string, subId: string | null) {
+  const swaps = { ...(w.swaps ?? {}) }
+  if (subId && subId !== slot) swaps[slot] = subId
+  else delete swaps[slot]
+  await db.workouts.update(w.id!, { swaps, updatedAt: Date.now() })
+}
+
+/** Добавить (+1) или убрать (−1) подход у упражнения в текущей тренировке (ключ — slot по программе). */
 export async function changeSets(w: Workout, exerciseId: string, delta: number) {
   const extraSets = { ...(w.extraSets ?? {}) }
   extraSets[exerciseId] = (extraSets[exerciseId] ?? 0) + delta
@@ -101,7 +109,7 @@ export async function cancelWorkout(id: number) {
 
 function decide(w: Workout, plan: PlannedWorkout, sets: SetLog[], states: Record<string, ExerciseState | undefined>) {
   return plan.items
-    .filter((it) => !w.skipped.includes(it.exercise.id))
+    .filter((it) => !w.skipped.includes(it.slot) && !w.skipped.includes(it.exercise.id))
     .map((it) =>
       progressExercise(
         it,

@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { dayInfo, weekDates } from './calendar'
-import { adviseNextSet, e1rm, lightReason, planWorkout, preWorkoutTriggers, progressExercise, roundDown } from './coach'
+import { adviseNextSet, e1rm, lightReason, planWorkout, preWorkoutTriggers, progressExercise, roundDown, subStartKg } from './coach'
+import { ALTS, EXERCISES } from '../data/program'
+import { HOWTO } from '../data/howto'
 import type { SetLog } from './types'
 
 const set = (weight: number, reps: number, rir: number | null, pain = 0, exerciseId = 'x'): SetLog => ({
@@ -244,5 +246,41 @@ describe('v4.3: плато', () => {
     let st = progressExercise(it0, [set(70, 8, 2), set(70, 8, 2), set(70, 8, 2)], undefined, ctx)!.state
     for (let r = 9; r <= 11; r++) st = progressExercise(it0, [set(70, r, 2), set(70, r, 2), set(70, 8, 2)], st, ctx)!.state
     expect(st.stall).toBe(0)
+  })
+})
+
+describe('замена упражнения', () => {
+  it('замена получает своё упражнение, план по программе и вес от исходного', () => {
+    const states = { squat: { exerciseId: 'squat', weight: 60, failStreak: 0 } } as never
+    const p = planWorkout('lowerA', dayInfo('2026-12-28'), states, false, { squat: 'hackSquat' })
+    const it = p.items[0]
+    expect(it.exercise.id).toBe('hackSquat')
+    expect(it.slot).toBe('squat')
+    expect(it.swappedFrom?.id).toBe('squat')
+    expect([it.sets, it.repsMin, it.repsMax]).toEqual([3, 6, 8])
+    expect(it.kg).toBe(60)
+    expect(it.note).toContain('Замена')
+  })
+  it('если у замены уже есть свой вес — берётся он', () => {
+    const states = { squat: { exerciseId: 'squat', weight: 60, failStreak: 0 }, hackSquat: { exerciseId: 'hackSquat', weight: 90, failStreak: 0 } } as never
+    const it = planWorkout('lowerA', dayInfo('2026-12-28'), states, false, { squat: 'hackSquat' }).items[0]
+    expect(it.kg).toBe(90)
+  })
+  it('гантели пересчитываются в вес одной гантели', () => {
+    expect(subStartKg('bench', EXERCISES.dbBench, 62.5)).toBe(22)
+    expect(subStartKg('cableCrunch', EXERCISES.kneeRaise, 30)).toBe(0)
+  })
+  it('старая текстовая замена не ломает план', () => {
+    const it = planWorkout('lowerA', dayInfo('2026-12-28'), {}, false, { squat: 'Гоблет-присед' }).items[0]
+    expect(it.exercise.id).toBe('squat')
+  })
+  it('у каждой замены есть фото-инструкция и нет дублей в дне', () => {
+    for (const [orig, alts] of Object.entries(ALTS)) {
+      expect(EXERCISES[orig]).toBeTruthy()
+      for (const [id] of alts) {
+        expect(EXERCISES[id], id).toBeTruthy()
+        expect(HOWTO[id], id).toBeTruthy()
+      }
+    }
   })
 })

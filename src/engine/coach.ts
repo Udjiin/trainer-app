@@ -1,4 +1,5 @@
 import {
+  ALTS,
   BENCH_START,
   DAYS,
   EXERCISES,
@@ -46,6 +47,14 @@ export function stepFor(ex: Exercise, kg?: number | null): number {
 }
 const weightStep = stepFor
 
+/** Стартовый вес замены в первый раз: от веса исходного упражнения по коэффициенту, иначе по умолчанию. */
+export function subStartKg(origId: string, sub: Exercise, origKg: number | null | undefined): number | null {
+  if (sub.bodyweight) return 0
+  const f = ALTS[origId]?.find(([id]) => id === sub.id)?.[1]
+  if (f != null && origKg != null && origKg > 0) return Math.max(stepFor(sub), roundDown(origKg * f, stepFor(sub, origKg * f)))
+  return sub.defaultKg ?? null
+}
+
 /** «62,5 кг» / «2 × 18 кг» для гантелей */
 export function kgLabel(ex: Exercise, kg: number): string {
   return ex.dumbbellPair ? `2 × ${fmtKg(kg)} кг` : `${fmtKg(kg)} кг`
@@ -79,6 +88,10 @@ export interface PlannedItem {
   superset?: string
   /** разминочные подходы (для базовых со штангой) */
   warmup?: string[]
+  /** id упражнения по программе (место в плане). При замене exercise — замена, slot — исходное */
+  slot: string
+  /** исходное упражнение, если сделана замена */
+  swappedFrom?: Exercise
 }
 
 export interface PlannedWorkout {
@@ -104,6 +117,7 @@ export function planWorkout(
   info: Pick<DayInfo, 'week' | 'isDeload' | 'isTest'> & { cycle?: number; benchBase?: number; comeback?: number },
   states: Record<string, ExerciseState | undefined>,
   forceLight = false,
+  swaps: Record<string, string> = {},
 ): PlannedWorkout {
   const day = DAYS[dayId]
   const week = Math.max(1, info.week)
@@ -123,6 +137,7 @@ export function planWorkout(
       items: [
         {
           exercise: EXERCISES.bench,
+          slot: 'bench',
           sets: 1,
           repsMin: 1,
           repsMax: 1,
@@ -136,16 +151,19 @@ export function planWorkout(
   }
 
   const items = day.items.map((pr): PlannedItem => {
-    const ex = EXERCISES[pr.exerciseId]
-    const st = states[pr.exerciseId]
+    const orig = EXERCISES[pr.exerciseId]
+    const sub = swaps[pr.exerciseId] ? EXERCISES[swaps[pr.exerciseId]] : undefined
+    const ex = sub ?? orig
+    const st = states[ex.id]
     let sets = pr.sets
     let repsMin = pr.repsMin
     let repsMax = pr.repsMax
     const rir = itemRir(pr, week, phase)
     let kg: number | null = st?.weight ?? pr.startKg
     const notes: string[] = []
+    if (sub && !st) kg = subStartKg(pr.exerciseId, sub, states[pr.exerciseId]?.weight ?? pr.startKg)
 
-    if (ex.progression === 'bench_heavy') {
+    if (!sub && ex.progression === 'bench_heavy') {
       const row = cycle === 1 ? BENCH_START[week] : undefined
       if (row) {
         ;({ sets, repsMin, repsMax, kg } = row)
@@ -171,13 +189,15 @@ export function planWorkout(
         notes.push(`Лёгкий вариант: меньше подходов, вес ${kgLabel(ex, kg)} вместо ${fmtKg(was)}`)
       } else notes.push('Лёгкий вариант: меньше подходов')
     }
-    if (pr.guess && !st && kg) notes.push('Вес примерный: первый подход пробный, дальше подстрою')
+    if (sub) notes.unshift(`Замена «${orig.short ?? orig.name}». Подходы и повторы по плану, вес и прогресс — свои`)
+    if ((pr.guess || sub) && !st && kg) notes.push('Вес примерный: первый подход пробный, дальше подстрою')
     if (pr.superset) {
       const mate = day.items.find((o) => o.superset === pr.superset && o.exerciseId !== pr.exerciseId)
-      if (mate) notes.unshift(`Суперсет с «${EXERCISES[mate.exerciseId].short ?? EXERCISES[mate.exerciseId].name}»: подход здесь, сразу подход там, потом отдых`)
+      const mx = mate && (EXERCISES[swaps[mate.exerciseId]] ?? EXERCISES[mate.exerciseId])
+      if (mx) notes.unshift(`Суперсет с «${mx.short ?? mx.name}»: подход здесь, сразу подход там, потом отдых`)
     }
     const warmup = warmupList(kg, !!ex.main) ?? undefined
-    return { exercise: ex, sets, baseSets: sets, repsMin, repsMax, rir, restSec: pr.restSec, kg, note: notes.join('. ') || undefined, superset: pr.superset, warmup }
+    return { exercise: ex, sets, baseSets: sets, repsMin, repsMax, rir, restSec: pr.restSec, kg, note: notes.join('. ') || undefined, superset: pr.superset, warmup, slot: pr.exerciseId, swappedFrom: sub ? orig : undefined }
   })
 
   return { dayId, title: day.title, subtitle: day.subtitle, week, light, test: false, items }

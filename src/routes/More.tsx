@@ -131,7 +131,7 @@ export function More() {
           </Card>
         )}
 
-        <div className="-mb-1 px-1 pt-2 text-[13px] font-semibold uppercase tracking-wider text-mute">Справка</div>
+        <div className="-mb-1 px-1 pt-2 eyebrow text-mute">Справка</div>
         <Card className="!p-0 divide-y divide-line overflow-hidden">
           <Row icon="timer" title="Напоминания в календарь" sub="Все тренировки цикла в Календарь iPhone" onClick={() => setPanel('calendar')} tone="text-sky" />
           <Row icon="shield" title="Техника" sub="Чек-листы: присед, румынская тяга" onClick={() => setPanel('technique')} tone="text-lime" />
@@ -140,16 +140,16 @@ export function More() {
           <Row icon="info" title="Правила тренера" sub="Как Trainer меняет веса" onClick={() => setPanel('rules')} />
         </Card>
 
-        <div className="-mb-1 px-1 pt-2 text-[13px] font-semibold uppercase tracking-wider text-mute">Зал</div>
+        <div className="-mb-1 px-1 pt-2 eyebrow text-mute">Зал</div>
         <DbStepCard />
 
-        <div className="-mb-1 px-1 pt-2 text-[13px] font-semibold uppercase tracking-wider text-mute">Данные</div>
+        <div className="-mb-1 px-1 pt-2 eyebrow text-mute">Данные</div>
         <SyncCard />
 
         <Card className="!p-0 overflow-hidden">
           <div className="p-4 pb-3">
             <div className="flex items-center justify-between">
-              <div className="text-[13px] font-semibold uppercase tracking-wider text-mute">Бэкап в файл</div>
+              <div className="eyebrow text-mute">Бэкап в файл</div>
               <span className={cx('text-[13px] font-semibold', backupAge === null || backupAge > 7 ? 'text-ember' : 'text-lime')}>
                 {backupAge === null ? 'ещё не было' : backupAge === 0 ? 'сегодня' : `${backupAge} дн. назад`}
               </span>
@@ -337,7 +337,7 @@ function SyncCard() {
   return (
     <Card>
       <div className="flex items-center justify-between">
-        <div className="text-[13px] font-semibold uppercase tracking-wider text-mute">Облако</div>
+        <div className="eyebrow text-mute">Облако</div>
         <span className={cx('text-[13px] font-semibold', tone)}>{label}</span>
       </div>
       {st.state === 'error' && <div className="mt-1 text-[13px] text-rose">{st.error}</div>}

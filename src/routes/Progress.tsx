@@ -86,7 +86,7 @@ export function Progress() {
         <Card>
           <div className="flex items-end justify-between">
             <div>
-              <div className="text-[13px] font-semibold uppercase tracking-wider text-lime">Жим лёжа · 1ПМ</div>
+              <div className="eyebrow text-lime">Жим лёжа · 1ПМ</div>
               <div className="mt-1 text-[34px] font-bold leading-none tabular">
                 {fmtKg(Math.round(bestBench * 2) / 2)} <span className="text-[16px] text-mute">кг</span>
               </div>
@@ -120,7 +120,7 @@ export function Progress() {
         <Card>
           <div className="flex items-end justify-between">
             <div>
-              <div className="text-[13px] font-semibold uppercase tracking-wider text-sky">Вес тела · среднее 7 дн.</div>
+              <div className="eyebrow text-sky">Вес тела · среднее 7 дн.</div>
               <div className="mt-1 text-[34px] font-bold leading-none tabular">
                 {lastBody ? fmtKg(lastBody.avg) : '—'} <span className="text-[16px] text-mute">кг</span>
               </div>
@@ -154,7 +154,7 @@ export function Progress() {
         </Card>
 
         <Card>
-          <div className="mb-1 text-[13px] font-semibold uppercase tracking-wider text-mute">Упражнения</div>
+          <div className="mb-1 eyebrow text-mute">Упражнения</div>
           <div className="mb-2 text-[13px] text-mute">Нажми — техника, история и график</div>
           <div className="divide-y divide-line">
             {liftList.map((id) => {

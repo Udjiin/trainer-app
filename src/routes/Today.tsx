@@ -86,7 +86,7 @@ export function Today() {
   return (
     <div className="rise">
       <div className="safe-top px-5 pb-2">
-        <div className="pt-3 text-[13px] font-medium uppercase tracking-wider text-mute">
+        <div className="pt-3 eyebrow text-mute">
           {WEEKDAY_FULL[new Date().getDay()]}, {humanDate(today)}
         </div>
         {sync.state === 'error' && (
@@ -158,7 +158,7 @@ export function Today() {
         {/* основная карточка дня */}
         {isTraining && plan && !active && (
           <div className="overflow-hidden rounded-[28px] bg-gradient-to-br from-[#1f2a10] via-card to-card p-5">
-            <div className="text-[13px] font-semibold uppercase tracking-wider text-lime">
+            <div className="eyebrow text-lime">
               {beforeStart ? `Вс, ${humanDate(START_DATE)}` : !isSelToday ? `${WEEKDAY_FULL[new Date(sel.date + 'T12:00').getDay()]}, ${humanDate(sel.date)}${plan.light ? ' · разгрузка' : ''}` : plan.light ? 'Лёгкая тренировка' : 'Тренировка дня'}
             </div>
             <div className="mt-1 text-[30px] font-bold leading-none">{plan.title}</div>
@@ -189,8 +189,8 @@ export function Today() {
             )}
             {canSwap && (
               <button onClick={swapDays} className="press mt-2 flex w-full items-center justify-center gap-1.5 py-1.5 text-[14px] text-mute">
-                <Icon name="swap" size={15} />
-                {tomorrowSlot.startsWith('rest') ? 'Перенести на завтра' : `Поменять с завтра · ${DAYS[tomorrowSlot as DayId].title}`}
+                <Icon name="swap" size={15} className="shrink-0" />
+                <span className="truncate">{tomorrowSlot.startsWith('rest') ? 'Перенести на завтра' : `Поменять с завтра · ${DAYS[tomorrowSlot as DayId].title}`}</span>
               </button>
             )}
 
@@ -233,7 +233,7 @@ export function Today() {
 
         {!isTraining && !beforeStart && (
           <Card>
-            <div className="flex items-center gap-2 text-[13px] font-semibold uppercase tracking-wider text-sky">
+            <div className="flex items-center gap-2 eyebrow text-sky">
               <Icon name="leaf" size={16} /> {!isSelToday && `${weekdayShort(sel.date)}, ${humanDate(sel.date)} · `}{sel.slot === 'restPadel' ? 'Отдых / падел' : 'Отдых'}
             </div>
             <div className="mt-1 text-[22px] font-bold">Мобильность и осанка</div>
@@ -244,7 +244,7 @@ export function Today() {
 
         {missed.length > 0 && !active && (
           <Card>
-            <div className="text-[13px] font-semibold uppercase tracking-wider text-ember">Пропущено</div>
+            <div className="eyebrow text-ember">Пропущено</div>
             <div className="mt-2 space-y-2">
               {missed.map((iso) => {
                 const d = dayInfo(iso)

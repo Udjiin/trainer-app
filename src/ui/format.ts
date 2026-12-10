@@ -53,7 +53,7 @@ export function weightHint(ex: Exercise, kg: number | null): string | null {
   if (ex.barbell === 'olympic') {
     if (kg <= 20) return 'пустой гриф 20 кг'
     const side = String(Math.round(((kg - 20) / 2) * 100) / 100).replace('.', ',')
-    return `с грифом: 20 + по ${side} кг на сторону`
+    return `гриф 20 + по ${side} кг на сторону`
   }
   if (ex.barbell === 'ez') return 'вместе с грифом'
   if (ex.dumbbellPair) return `каждая гантель ${fmtKg(kg)} кг`

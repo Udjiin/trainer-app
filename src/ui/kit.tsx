@@ -58,8 +58,8 @@ export function Header({ title, sub, right, back }: { title: string; sub?: strin
               <Icon name="back" size={18} /> Назад
             </button>
           )}
-          {sub && <div className="text-[13px] font-medium uppercase tracking-wider text-mute">{sub}</div>}
-          <h1 className="truncate text-[30px] font-bold leading-tight tracking-tight">{title}</h1>
+          {sub && <div className="eyebrow text-mute">{sub}</div>}
+          <h1 className="truncate text-[32px] font-bold leading-[1.15] tracking-tight">{title}</h1>
         </div>
         {right}
       </div>
@@ -90,7 +90,7 @@ export function Stepper({
   const inc = () => onChange(Math.round((value + step) * 100) / 100)
   return (
     <div className="min-w-0 flex-1 rounded-2xl bg-card2 p-2">
-      <div className="text-center text-[12px] font-medium uppercase tracking-wider text-mute">{label}</div>
+      <div className="text-center eyebrow text-mute">{label}</div>
       <div className="mt-1 flex items-center justify-between">
         <button onClick={dec} className="press flex h-12 w-10 shrink-0 items-center justify-center rounded-xl bg-bg/60 text-2xl text-ink" aria-label="меньше">
           −
@@ -278,7 +278,7 @@ export function TrainerSays({ lines, compact }: { lines: string[]; compact?: boo
     <div className="flex gap-3">
       <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-lime text-[15px] font-black text-black">T</div>
       <div className={cx('min-w-0 flex-1 rounded-2xl rounded-tl-md bg-card2 px-4 py-3', compact ? 'text-[15px]' : 'text-[16px]')}>
-        <div className="mb-0.5 text-[12px] font-semibold uppercase tracking-wider text-lime">Trainer</div>
+        <div className="mb-0.5 eyebrow text-lime">Trainer</div>
         {lines.map((l, i) => (
           <p key={i} className="leading-snug [&+p]:mt-1.5">
             {l}

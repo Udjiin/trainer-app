@@ -81,7 +81,7 @@ export function ExerciseSheet({ id, onClose, swapName }: { id: string | null; on
               </div>
               {tech && (
                 <div className="rounded-2xl bg-card2 p-4">
-                  <div className="mb-2 text-[13px] font-semibold uppercase tracking-wider text-mute">Проверь себя</div>
+                  <div className="mb-2 eyebrow text-mute">Проверь себя</div>
                   <ul className="space-y-1.5 text-[14px]">
                     {tech.points.map((p) => (
                       <li key={p} className="flex gap-2">

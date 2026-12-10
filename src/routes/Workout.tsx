@@ -274,7 +274,7 @@ export function WorkoutScreen() {
               >
                 {c && !sk && <Icon name="check" size={14} />}
                 {sk && <Icon name="skip" size={14} />}
-                {i + 1}. {exName(it).split(' ').slice(0, 2).join(' ')}
+                {i + 1}. {exName(it)}
               </button>
             )
           })}
@@ -297,12 +297,13 @@ export function WorkoutScreen() {
                   <span className="absolute left-1.5 top-1.5 rounded-full bg-black/60 px-2 py-0.5 text-[11px] font-semibold text-white">Как делать</span>
                 </button>
               )}
-              <div className="flex min-w-0 flex-1 flex-col justify-center rounded-2xl bg-card px-4 py-3">
-                <div className="text-[28px] font-bold leading-none tabular">{weightText(item)}</div>
-                {weightHint(item.exercise, item.kg) && <div className="mt-1 text-[13px] leading-snug text-mute">{weightHint(item.exercise, item.kg)}</div>}
-                <div className="mt-1.5 text-[15px] font-medium">{setsText(item)}</div>
-                <div className="mt-1 text-[13px] leading-snug text-mute">отдых {restText(item.restSec)}</div>
-                {rirText(item.rir) && <div className="mt-1 text-[13px] leading-snug text-mute">{rirText(item.rir)}</div>}
+              <div className="flex min-w-0 flex-1 flex-col justify-center rounded-2xl bg-card px-4 py-3.5">
+                <div className="text-[30px] font-bold leading-none tabular">{weightText(item)}</div>
+                {weightHint(item.exercise, item.kg) && <div className="mt-1.5 text-[13px] leading-[18px] text-mute">{weightHint(item.exercise, item.kg)}</div>}
+                <div className="my-3 h-px bg-line/70" />
+                <div className="text-[16px] font-semibold leading-snug">{setsText(item)}</div>
+                <div className="mt-1 text-[13px] leading-[18px] text-mute">Отдых {restText(item.restSec)}</div>
+                {rirText(item.rir) && <div className="mt-1 text-[13px] leading-[18px] text-mute">{rirText(item.rir)}</div>}
               </div>
             </div>
             {item.note && <div className="mt-2 text-[14px] text-sky">{item.note}</div>}
@@ -324,7 +325,7 @@ export function WorkoutScreen() {
           {/* разминочные подходы */}
           {item.warmup && done.length === 0 && (
             <div>
-              <div className="mb-1.5 px-1 text-[13px] font-semibold uppercase tracking-wider text-mute">Разминка</div>
+              <div className="mb-1.5 px-1 eyebrow text-mute">Разминка</div>
               <div className="flex gap-1.5">
                 {item.warmup.map((w, i) => {
                   const k = `${item.exercise.id}:${i}`
@@ -353,7 +354,7 @@ export function WorkoutScreen() {
                 return (
                   <div key={i} className="rounded-3xl border border-lime/40 bg-lime/[0.06] p-3">
                     <div className="flex items-baseline justify-between px-1">
-                      <span className="text-[13px] font-semibold uppercase tracking-wider text-lime">
+                      <span className="eyebrow text-lime">
                         Подход {i + 1} из {item.sets}
                       </span>
                       <span className="text-[13px] text-mute">цель: {repsRange(item)}{unitLabel || ' раз'}</span>
@@ -469,7 +470,7 @@ export function WorkoutScreen() {
           </Ring>
           {item && !isComplete(item) && (
             <div className="mt-8 text-center">
-              <div className="text-[13px] uppercase tracking-wider text-mute">Дальше</div>
+              <div className="eyebrow text-mute">Дальше</div>
               <div className="mt-1 text-[20px] font-semibold">
                 {exName(item)} · {kgLabel(item.exercise, kg)} × {reps}
               </div>
@@ -478,7 +479,7 @@ export function WorkoutScreen() {
           {record && <div className="mt-6 rounded-2xl bg-lime/15 px-4 py-2.5 text-center text-[15px] font-semibold text-lime">🏆 {record.text}</div>}
           {lastLogged && lastLogged.item.rir !== null && (
             <div className="mt-8 w-full max-w-sm">
-              <div className="mb-2 text-center text-[13px] uppercase tracking-wider text-mute">Как зашёл подход?</div>
+              <div className="mb-2 text-center eyebrow text-mute">Как зашёл подход?</div>
               <Chips options={['easy', 'ok', 'hard'] as Feel[]} value={lastLogged.feel} onChange={rateLast} render={(v) => FEEL_LABEL[v]} />
             </div>
           )}

@@ -47,7 +47,7 @@ export function Summary() {
         <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-lime text-black">
           <Icon name="check" size={32} />
         </div>
-        <div className="mt-3 text-[13px] font-semibold uppercase tracking-wider text-mute">
+        <div className="mt-3 eyebrow text-mute">
           {humanDate(w.date)} · неделя {w.week}
         </div>
         <h1 className="text-[30px] font-bold">{DAYS[w.dayId].title} — готово</h1>
@@ -77,7 +77,7 @@ export function Summary() {
 
       {compare && compare.some((c) => c.before.length) && (
         <div className="mt-5">
-          <h2 className="mb-2 px-1 text-[13px] font-semibold uppercase tracking-wider text-mute">Было и стало</h2>
+          <h2 className="mb-2 px-1 eyebrow text-mute">Было и стало</h2>
           <div className="space-y-1.5">
             {compare.map((c) => {
               const d = diffText(c.before, c.now)
@@ -99,7 +99,7 @@ export function Summary() {
 
       {events.length > 0 && (
         <div className="mt-5">
-          <h2 className="mb-2 px-1 text-[13px] font-semibold uppercase tracking-wider text-mute">В следующий раз</h2>
+          <h2 className="mb-2 px-1 eyebrow text-mute">В следующий раз</h2>
           <div className="space-y-1.5">
             {events.map((e) => (
               <Card key={e.id} className="py-3">

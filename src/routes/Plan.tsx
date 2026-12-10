@@ -49,7 +49,8 @@ export function Plan() {
           const dates = weekDates(week, cycle)
           const phase = weekPhase(week, cycle)
           const row = cycle === 1 ? BENCH_START[week] : undefined
-          const benchKg = row ? `${fmtKg(row.kg)} кг` : phase === 'deload' ? 'тот же вес' : 'по прогрессу'
+          const held = row && week >= curWeek && (states.bench?.weight ?? 0) > 0 && states.bench!.weight! < row.kg ? states.bench!.weight! : null
+          const benchKg = row ? (held ? `${fmtKg(held)} кг` : `${fmtKg(row.kg)} кг`) : phase === 'deload' ? 'тот же вес' : 'по прогрессу'
           const benchSets = row ? `${row.sets} ${plural(row.sets, 'подход', 'подхода', 'подходов')} по ${row.repsMin === row.repsMax ? row.repsMin : `${row.repsMin}–${row.repsMax}`}` : phase === 'deload' ? '2 подхода' : '4 подхода по 5–7'
           const isCur = week === curWeek
           const past = info.started && week < curWeek

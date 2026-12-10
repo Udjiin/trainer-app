@@ -172,6 +172,11 @@ export function planWorkout(
       const row = cycle === 1 ? BENCH_START[week] : undefined
       if (row) {
         ;({ sets, repsMin, repsMax, kg } = row)
+        // таблица — потолок: если в прошлый раз не добрал и тренер вес придержал, по таблице не прыгаем
+        if (st?.weight != null && st.weight > 0 && st.weight < row.kg) {
+          kg = st.weight
+          notes.push(`По плану недели ${fmtKg(row.kg)} кг, но прошлый жим не добран — сначала берём ${fmtKg(st.weight)} кг`)
+        }
       } else if (st?.weight == null && info.benchBase) {
         kg = roundDown(info.benchBase * 0.78, 2.5)
       }

@@ -327,3 +327,15 @@ describe('мало времени и отстающее упражнение', (
     expect(p.items[1].note).toContain('дольше остальных')
   })
 })
+
+describe('жим по таблице учитывает прошлый раз', () => {
+  it('не добрал — вес недели не растёт', () => {
+    const p = planWorkout('upperA', dayInfo('2026-12-13'), { bench: { exerciseId: 'bench', weight: 55, failStreak: 1 } })
+    expect(p.items[0].kg).toBe(55)
+    expect(p.items[0].note).toContain('прошлый жим не добран')
+  })
+  it('взял — идём по таблице', () => {
+    const p = planWorkout('upperA', dayInfo('2026-12-13'), { bench: { exerciseId: 'bench', weight: 57.5, failStreak: 0 } })
+    expect(p.items[0].kg).toBe(57.5)
+  })
+})

@@ -1,4 +1,5 @@
 import type { PlannedItem } from '../engine/coach'
+import type { Exercise } from '../data/program'
 import { fmtKg } from '../engine/coach'
 
 export function plural(n: number, one: string, few: string, many: string) {
@@ -17,7 +18,10 @@ export function repsRange(it: Pick<PlannedItem, 'repsMin' | 'repsMax'>) {
 /** «4 подхода по 5 раз» / «3 подхода по 8–12 раз» / «3 подхода по 30 м» */
 export function setsText(it: PlannedItem) {
   const unit = it.exercise.unit === 'm' ? 'м' : it.exercise.unit === 's' ? 'с' : 'раз'
-  const side = it.exercise.perSide ? ' на сторону' : ''
+  const ex = it.exercise
+  const side = ex.perSide
+    ? ex.group === 'single' ? ' на каждую ногу' : ' на каждую руку'
+    : ex.dumbbellPair ? ' (обе руки вместе)' : ''
   return `${it.sets} ${plural(it.sets, 'подход', 'подхода', 'подходов')} по ${repsRange(it)} ${unit}${side}`
 }
 
@@ -35,10 +39,31 @@ export function restText(sec: number) {
   return r ? `${m} мин ${r} с` : `${m} мин`
 }
 
-/** Запас повторов человеческим языком */
+/** Когда заканчивать подход — простыми словами */
 export function rirText(rir: number | null) {
   if (rir === null) return null
-  if (rir === 0) return 'до предела'
-  if (rir >= 4) return 'легко, с большим запасом'
-  return `оставь ${rir} ${plural(rir, 'повтор', 'повтора', 'повторов')} в запасе`
+  if (rir === 0) return 'Каждый подход — до предела, но чисто'
+  if (rir >= 4) return 'Подходы лёгкие, с большим запасом сил'
+  return `Заканчивай подход, когда можешь ещё ~${rir} ${plural(rir, 'раз', 'раза', 'раз')}`
+}
+
+/** Пояснение к весу: штанга — вместе с грифом, гантели — вес одной */
+export function weightHint(ex: Exercise, kg: number | null): string | null {
+  if (kg === null || kg <= 0) return null
+  if (ex.barbell === 'olympic') {
+    if (kg <= 20) return 'пустой гриф 20 кг'
+    const side = String(Math.round(((kg - 20) / 2) * 100) / 100).replace('.', ',')
+    return `с грифом: 20 + по ${side} кг на сторону`
+  }
+  if (ex.barbell === 'ez') return 'вместе с грифом'
+  if (ex.dumbbellPair) return `каждая гантель ${fmtKg(kg)} кг`
+  return null
+}
+
+/** Подпись поля веса при записи подхода */
+export function kgFieldLabel(ex: Exercise): string {
+  if (ex.bodyweight) return 'доп. кг'
+  if (ex.barbell) return 'кг с грифом'
+  if (ex.dumbbellPair) return 'кг 1 гантели'
+  return 'кг'
 }

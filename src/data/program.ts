@@ -30,6 +30,8 @@ export interface Exercise {
   unit?: 'reps' | 'm' | 's'
   perSide?: boolean
   dumbbellPair?: boolean
+  /** штанга: olympic — гриф 20 кг, ez — изогнутый/прямой лёгкий гриф (вес грифа разный) */
+  barbell?: 'olympic' | 'ez'
   bodyweight?: boolean
   /** базовое упражнение со штангой: во вкатывание остаётся 3 подхода */
   main?: boolean
@@ -62,21 +64,21 @@ export interface DayPlan {
 }
 
 export const EXERCISES: Record<string, Exercise> = {
-  bench: { id: 'bench', name: 'Жим штанги лёжа', short: 'Жим лёжа', group: 'hpress', progression: 'bench_heavy', stepKg: 2.5, main: true },
+  bench: { id: 'bench', name: 'Жим штанги лёжа', short: 'Жим лёжа', group: 'hpress', progression: 'bench_heavy', stepKg: 2.5, main: true, barbell: 'olympic' },
   chestRow: { id: 'chestRow', name: 'Тяга Т-грифа / гантелей с упором грудью', short: 'Тяга с упором', group: 'hpull', progression: 'double', stepKg: 2.5 },
   seatedDbPress: { id: 'seatedDbPress', name: 'Жим гантелей сидя', group: 'vpress', progression: 'double', stepKg: 2, dumbbellPair: true },
   pullup: { id: 'pullup', name: 'Подтягивания', group: 'vpull', progression: 'pullup', stepKg: 2.5, bodyweight: true },
   triPushdown: { id: 'triPushdown', name: 'Разгибания рук на блоке (канат)', short: 'Разгибания на блоке', group: 'arms', progression: 'double', stepKg: 2.5 },
   facePull: { id: 'facePull', name: 'Тяга каната к лицу (face pull)', short: 'Face pull', group: 'reardelt', progression: 'double', stepKg: 2.5 },
 
-  squat: { id: 'squat', name: 'Приседания со штангой', short: 'Присед', group: 'squat', progression: 'double', main: true, stepKg: 2.5 },
-  rdl: { id: 'rdl', name: 'Румынская тяга со штангой', short: 'Румынская тяга', group: 'hinge', progression: 'double', main: true, stepKg: 2.5 },
+  squat: { id: 'squat', name: 'Приседания со штангой', short: 'Присед', group: 'squat', progression: 'double', main: true, stepKg: 2.5, barbell: 'olympic' },
+  rdl: { id: 'rdl', name: 'Румынская тяга со штангой', short: 'Румынская тяга', group: 'hinge', progression: 'double', main: true, stepKg: 2.5, barbell: 'olympic' },
   bulgarian: { id: 'bulgarian', name: 'Болгарские выпады с гантелями', short: 'Болгарские выпады', group: 'single', progression: 'double', stepKg: 2, perSide: true, dumbbellPair: true },
   legCurl: { id: 'legCurl', name: 'Сгибание ног в тренажёре', short: 'Сгибание ног', group: 'hams', progression: 'double', stepKg: 5 },
   calfRaise: { id: 'calfRaise', name: 'Подъём на носки стоя', short: 'Икры', group: 'other', progression: 'double', stepKg: 5 },
   plank: { id: 'plank', name: 'Планка', group: 'core', progression: 'double', stepKg: 0, unit: 's', bodyweight: true },
 
-  pauseBench: { id: 'pauseBench', name: 'Жим лёжа с паузой 1 с', short: 'Жим с паузой', group: 'hpress', progression: 'double', main: true, stepKg: 2.5 },
+  pauseBench: { id: 'pauseBench', name: 'Жим лёжа с паузой 1 с', short: 'Жим с паузой', group: 'hpress', progression: 'double', main: true, stepKg: 2.5, barbell: 'olympic' },
   inclineDb: { id: 'inclineDb', name: 'Жим гантелей на наклонной (30°)', short: 'Наклонный жим гантелей', group: 'incline', progression: 'double', stepKg: 2, dumbbellPair: true },
   latPulldown: { id: 'latPulldown', name: 'Тяга верхнего блока широким хватом', short: 'Верхний блок', group: 'vpull', progression: 'double', stepKg: 5 },
   cableRow: { id: 'cableRow', name: 'Тяга горизонтального блока к поясу', short: 'Горизонтальный блок', group: 'hpull', progression: 'double', stepKg: 5 },
@@ -85,26 +87,26 @@ export const EXERCISES: Record<string, Exercise> = {
 
   backExt: { id: 'backExt', name: 'Гиперэкстензия', group: 'hinge', progression: 'double', stepKg: 2.5, bodyweight: true },
   legPress: { id: 'legPress', name: 'Жим ногами', group: 'squat', progression: 'double', stepKg: 10 },
-  hipThrust: { id: 'hipThrust', name: 'Ягодичный мост со штангой', short: 'Ягодичный мост', group: 'hinge', progression: 'double', stepKg: 5 },
+  hipThrust: { id: 'hipThrust', name: 'Ягодичный мост со штангой', short: 'Ягодичный мост', group: 'hinge', progression: 'double', stepKg: 5, barbell: 'olympic' },
   legExt: { id: 'legExt', name: 'Разгибание ног в тренажёре', short: 'Разгибание ног', group: 'other', progression: 'double', stepKg: 5 },
   hangingLeg: { id: 'hangingLeg', name: 'Подъём ног в висе', group: 'core', progression: 'double', stepKg: 0, bodyweight: true },
   cableCrunch: { id: 'cableCrunch', name: 'Скручивания на верхнем блоке', short: 'Скручивания на блоке', group: 'core', progression: 'double', stepKg: 5 },
 
-  closeGrip: { id: 'closeGrip', name: 'Жим лёжа узким хватом', short: 'Узкий жим', group: 'hpress', progression: 'double', main: true, stepKg: 2.5 },
+  closeGrip: { id: 'closeGrip', name: 'Жим лёжа узким хватом', short: 'Узкий жим', group: 'hpress', progression: 'double', main: true, stepKg: 2.5, barbell: 'olympic' },
   neutralPullup: { id: 'neutralPullup', name: 'Подтягивания нейтральным хватом', short: 'Подтягивания нейтр.', group: 'vpull', progression: 'pullup', stepKg: 2.5, bodyweight: true },
   dips: { id: 'dips', name: 'Отжимания на брусьях', short: 'Брусья', group: 'hpress', progression: 'pullup', stepKg: 2.5, bodyweight: true },
   oneArmRow: { id: 'oneArmRow', name: 'Тяга гантели одной рукой', short: 'Тяга гантели', group: 'hpull', progression: 'double', stepKg: 2, perSide: true },
   reverseFly: { id: 'reverseFly', name: 'Обратная разводка в тренажёре', short: 'Задняя дельта', group: 'reardelt', progression: 'double', stepKg: 2.5 },
-  barbellCurl: { id: 'barbellCurl', name: 'Сгибания штанги стоя', short: 'Бицепс со штангой', group: 'arms', progression: 'double', stepKg: 2.5 },
-  frenchPress: { id: 'frenchPress', name: 'Французский жим лёжа (EZ-гриф)', short: 'Французский жим', group: 'arms', progression: 'double', stepKg: 2.5 },
+  barbellCurl: { id: 'barbellCurl', name: 'Сгибания штанги стоя', short: 'Бицепс со штангой', group: 'arms', progression: 'double', stepKg: 2.5, barbell: 'ez' },
+  frenchPress: { id: 'frenchPress', name: 'Французский жим лёжа (EZ-гриф)', short: 'Французский жим', group: 'arms', progression: 'double', stepKg: 2.5, barbell: 'ez' },
 
   // ---- замены (своё фото, инструкция, вес и прогрессия) ----
   smithBench: { id: 'smithBench', name: 'Жим лёжа в Смите', short: 'Жим в Смите', group: 'hpress', progression: 'double', stepKg: 2.5, defaultKg: 50 },
   dbBench: { id: 'dbBench', name: 'Жим гантелей лёжа', short: 'Жим гантелей', group: 'hpress', progression: 'double', stepKg: 2, dumbbellPair: true, defaultKg: 22 },
   machineChest: { id: 'machineChest', name: 'Жим от груди в тренажёре', short: 'Жим в тренажёре', group: 'hpress', progression: 'double', stepKg: 5, defaultKg: 50 },
-  inclineBarbell: { id: 'inclineBarbell', name: 'Жим штанги на наклонной', short: 'Наклонный жим штанги', group: 'incline', progression: 'double', stepKg: 2.5, defaultKg: 40 },
+  inclineBarbell: { id: 'inclineBarbell', name: 'Жим штанги на наклонной', short: 'Наклонный жим штанги', group: 'incline', progression: 'double', stepKg: 2.5, defaultKg: 40, barbell: 'olympic' },
   smithIncline: { id: 'smithIncline', name: 'Жим на наклонной в Смите', short: 'Наклонный в Смите', group: 'incline', progression: 'double', stepKg: 2.5, defaultKg: 40 },
-  militaryPress: { id: 'militaryPress', name: 'Армейский жим стоя', short: 'Армейский жим', group: 'vpress', progression: 'double', stepKg: 2.5, defaultKg: 35 },
+  militaryPress: { id: 'militaryPress', name: 'Армейский жим стоя', short: 'Армейский жим', group: 'vpress', progression: 'double', stepKg: 2.5, defaultKg: 35, barbell: 'olympic' },
   machineShoulder: { id: 'machineShoulder', name: 'Жим вверх в тренажёре', short: 'Жим вверх в тренажёре', group: 'vpress', progression: 'double', stepKg: 5, defaultKg: 40 },
   closeLatPulldown: { id: 'closeLatPulldown', name: 'Тяга верхнего блока узким хватом', short: 'Верхний блок узко', group: 'vpull', progression: 'double', stepKg: 5, defaultKg: 60 },
   machineRow: { id: 'machineRow', name: 'Тяга в рычажном тренажёре', short: 'Тяга в тренажёре', group: 'hpull', progression: 'double', stepKg: 5, defaultKg: 40 },

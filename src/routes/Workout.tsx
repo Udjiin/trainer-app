@@ -9,7 +9,7 @@ import { adviseNextSet, e1rm, fmtKg, kgLabel, stepFor, subStartKg, type Advice, 
 import type { SetLog } from '../engine/types'
 import { beep, unlockAudio, useNow, useStates, useWakeLock } from '../ui/hooks'
 import { ExercisePhotos, ExerciseSheet } from '../ui/ExerciseSheet'
-import { repsRange, restText, rirText, setsText, weightText } from '../ui/format'
+import { kgFieldLabel, repsRange, restText, rirText, setsText, weightHint, weightText } from '../ui/format'
 import { Button, Chips, Icon, Ring, Sheet, Stepper, TrainerSays, cx } from '../ui/kit'
 
 type Feel = 'easy' | 'ok' | 'hard'
@@ -299,11 +299,10 @@ export function WorkoutScreen() {
               )}
               <div className="flex min-w-0 flex-1 flex-col justify-center rounded-2xl bg-card px-4 py-3">
                 <div className="text-[28px] font-bold leading-none tabular">{weightText(item)}</div>
+                {weightHint(item.exercise, item.kg) && <div className="mt-1 text-[13px] leading-snug text-mute">{weightHint(item.exercise, item.kg)}</div>}
                 <div className="mt-1.5 text-[15px] font-medium">{setsText(item)}</div>
-                <div className="mt-1 text-[13px] leading-snug text-mute">
-                  отдых {restText(item.restSec)}
-                  {rirText(item.rir) && <> · {rirText(item.rir)}</>}
-                </div>
+                <div className="mt-1 text-[13px] leading-snug text-mute">отдых {restText(item.restSec)}</div>
+                {rirText(item.rir) && <div className="mt-1 text-[13px] leading-snug text-mute">{rirText(item.rir)}</div>}
               </div>
             </div>
             {item.note && <div className="mt-2 text-[14px] text-sky">{item.note}</div>}
@@ -318,7 +317,7 @@ export function WorkoutScreen() {
               </div>
             )}
             {item.kg === null && !item.exercise.bodyweight && done.length === 0 && (
-              <div className="mt-2 text-[14px] text-mute">Первый раз: возьми вес, с которым сделаешь все повторы и останется ещё 2 в запасе. Дальше вес подберу сам.</div>
+              <div className="mt-2 text-[14px] text-mute">Первый раз: возьми вес, с которым сделаешь все повторы и чувствуешь, что смог бы ещё ~2 раза. Дальше вес подберу сам.</div>
             )}
           </div>
 
@@ -362,7 +361,7 @@ export function WorkoutScreen() {
                     <div className="mt-2 flex gap-2">
                       {!(item.exercise.bodyweight && !item.exercise.stepKg) && (
                         <Stepper
-                          label={item.exercise.bodyweight ? 'доп. кг' : item.exercise.dumbbellPair ? 'кг (гантель)' : 'кг'}
+                          label={kgFieldLabel(item.exercise)}
                           value={kg}
                           step={stepFor(item.exercise, kg)}
                           onChange={setKg}
@@ -658,7 +657,7 @@ function EditSetSheet({ set, item, onClose }: { set: SetLog | null; item?: Plann
       {set && ex && (
         <div className="space-y-3 pb-2">
           <div className="flex gap-2">
-            {!(ex.bodyweight && !ex.stepKg) && <Stepper label={ex.bodyweight ? 'доп. кг' : ex.dumbbellPair ? 'кг (гантель)' : 'кг'} value={kg} step={stepFor(ex, kg)} onChange={setKg} />}
+            {!(ex.bodyweight && !ex.stepKg) && <Stepper label={kgFieldLabel(ex)} value={kg} step={stepFor(ex, kg)} onChange={setKg} />}
             <Stepper label={ex.unit === 's' ? 'секунды' : ex.unit === 'm' ? 'метры' : 'повторы'} value={reps} step={1} onChange={setReps} />
           </div>
           <Button

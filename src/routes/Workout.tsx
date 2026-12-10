@@ -5,7 +5,7 @@ import { cancelWorkout, changeSets, deleteSet, editSet, finishWorkout, logSet, p
 import { HOWTO, exImg } from '../data/howto'
 import { ALTS, DAYS, EXERCISES } from '../data/program'
 import { db } from '../db'
-import { adviseNextSet, e1rm, fmtKg, kgLabel, stepFor, subStartKg, type Advice, type PlannedItem } from '../engine/coach'
+import { adviseNextSet, e1rm, fmtKg, kgLabel, repTargets, stepFor, subStartKg, type Advice, type PlannedItem } from '../engine/coach'
 import type { SetLog } from '../engine/types'
 import { beep, unlockAudio, useNow, useStates, useWakeLock } from '../ui/hooks'
 import { ExercisePhotos, ExerciseSheet } from '../ui/ExerciseSheet'
@@ -89,6 +89,8 @@ export function WorkoutScreen() {
     const allBest = Math.max(0, ...rows.filter((s) => s.weight > 0).map((s) => e1rm(s.weight, s.reps)))
     return { date: w?.date, sets: rows.filter((s) => s.workoutId === lastW).sort((a, b) => a.at - b.at), allBest }
   }, [exId, id])
+  // цель на каждый подход по прошлому разу (тот же вес → +1 повтор в подходе)
+  const targets = item && prev ? repTargets(item, prev.sets, plan?.light) : null
 
   // поля ввода
   const [kg, setKg] = useState(0)
@@ -99,10 +101,13 @@ export function WorkoutScreen() {
     if (!item) return
     const last = done[done.length - 1]
     const adv = advice[item.exercise.id]
-    setKg(adv?.kg ?? last?.weight ?? item.kg ?? (item.exercise.bodyweight ? 0 : 20))
-    setReps(last?.reps ?? (item.repsMin === item.repsMax ? item.repsMax : item.repsMin))
+    const nextKg = adv?.kg ?? last?.weight ?? item.kg ?? (item.exercise.bodyweight ? 0 : 20)
+    setKg(nextKg)
+    // цель по прошлому разу — только пока вес тот же; поменяли вес → снова от низа диапазона
+    const t = nextKg === item.kg ? targets?.[done.length] : item.repsMin
+    setReps(t ?? last?.reps ?? (item.repsMin === item.repsMax ? item.repsMax : item.repsMin))
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [item?.exercise.id, done.length])
+  }, [item?.exercise.id, done.length, targets?.join()])
 
   // таймер отдыха
   const restLeft = restEnd ? (restEnd - now) / 1000 : 0
@@ -315,6 +320,11 @@ export function WorkoutScreen() {
                     ? `${prev.sets[0].weight ? kgLabel(item.exercise, prev.sets[0].weight) : 'свой вес'} × ${prev.sets.map((x) => x.reps).join(', ')}`
                     : prev.sets.map((x) => `${fmtKg(x.weight)}×${x.reps}`).join(', ')}
                 </span>
+                {targets && (
+                  <div className="mt-0.5">
+                    Сегодня цель: <span className="font-semibold text-lime">{targets.join(', ')}</span>
+                  </div>
+                )}
               </div>
             )}
             {item.kg === null && !item.exercise.bodyweight && done.length === 0 && (
@@ -349,7 +359,8 @@ export function WorkoutScreen() {
               const unitLabel = item.exercise.unit === 'm' ? ' м' : item.exercise.unit === 's' ? ' с' : ''
               const targetKg = isNext ? kg : curAdvice?.kg ?? done.at(-1)?.weight ?? item.kg
               const pureBw = item.exercise.bodyweight && !item.exercise.stepKg
-              const target = pureBw ? `${repsRange(item)}${unitLabel || ' раз'}` : `${targetKg === null ? 'подбери' : targetKg === 0 && item.exercise.bodyweight ? 'свой вес' : `${fmtKg(targetKg)} кг`} × ${repsRange(item)}${unitLabel}`
+              const repsGoal = targets?.[i] !== undefined && targetKg === item.kg ? String(targets[i]) : repsRange(item)
+              const target = pureBw ? `${repsGoal}${unitLabel || ' раз'}` : `${targetKg === null ? 'подбери' : targetKg === 0 && item.exercise.bodyweight ? 'свой вес' : `${fmtKg(targetKg)} кг`} × ${repsGoal}${unitLabel}`
               if (isNext) {
                 return (
                   <div key={i} className="rounded-3xl border border-lime/40 bg-lime/[0.06] p-3">
@@ -357,7 +368,7 @@ export function WorkoutScreen() {
                       <span className="eyebrow text-lime">
                         Подход {i + 1} из {item.sets}
                       </span>
-                      <span className="text-[13px] text-mute">цель: {repsRange(item)}{unitLabel || ' раз'}</span>
+                      <span className="text-[13px] text-mute">цель: {repsGoal}{unitLabel || ' раз'}</span>
                     </div>
                     <div className="mt-2 flex gap-2">
                       {!(item.exercise.bodyweight && !item.exercise.stepKg) && (

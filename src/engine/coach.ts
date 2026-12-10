@@ -308,12 +308,35 @@ export function adviseNextSet(item: PlannedItem, last: SetLog): Advice {
     const kg = lowerKg(last.weight, 0.05, step)
     return { kind: 'down', kg, text: `${why} ${downText(ex, last.weight, kg)}.` }
   }
+  // вес явно лёгкий (повторов сильно больше цели) — поднимаем сразу, не дожидаясь следующей тренировки
+  const over = last.reps - item.repsMax
+  if (!noWeight && step > 0 && (ex.unit ?? 'reps') === 'reps' && over >= 3) {
+    const add = over >= 6 ? 2 * step : step
+    const kg = last.weight + add
+    const per = ex.dumbbellPair ? `по ${fmtKg(add)} кг на каждую гантель` : `${fmtKg(add)} кг`
+    return { kind: 'up', kg, text: `Вес лёгкий: ${last.reps} при цели до ${item.repsMax}. Добавь ${per} → ${kgLabel(ex, kg)}.` }
+  }
   if (diff >= 2) {
     // вес посреди упражнения не поднимаем: добираем повторы, вес вырастет в следующий раз
     const unit = ex.unit === 's' ? 'с' : ex.unit === 'm' ? 'м' : 'повторов'
     return { kind: 'up', kg: last.weight, text: `Легко пошло. Вес тот же — сделай больше, до ${item.repsMax} ${unit}. Вес добавлю в следующий раз.` }
   }
   return { kind: 'ok', kg: last.weight, text: 'В цель. Тот же вес.' }
+}
+
+/**
+ * Цель на каждый подход по прошлому разу: тот же вес → в каждом подходе на 1 повтор больше (в пределах диапазона).
+ * Вес сменился или прошлого раза нет → null (работаем по диапазону).
+ */
+export function repTargets(item: Pick<PlannedItem, 'sets' | 'repsMin' | 'repsMax' | 'kg' | 'exercise'>, prevSets: SetLog[], light = false): number[] | null {
+  if (light || !prevSets.length || item.kg === null || item.repsMin === item.repsMax) return null
+  if ((item.exercise.unit ?? 'reps') !== 'reps') return null
+  const sorted = [...prevSets].sort((a, b) => a.setIndex - b.setIndex || a.at - b.at)
+  if (!sorted.every((x) => x.weight === item.kg)) return null
+  return Array.from({ length: item.sets }, (_, i) => {
+    const p = (sorted[i] ?? sorted[sorted.length - 1]).reps
+    return Math.min(item.repsMax, Math.max(item.repsMin, p + 1))
+  })
 }
 
 /** Разминка к тесту 1ПМ — сразу в килограммах. */
@@ -430,6 +453,10 @@ export function progressExercise(
         const kg = lowerKg(work, 0.1, step)
         return out('decrease', kg, `Плато: 3 тренировки без роста. ${downText(ex, work, kg)} и разгоняемся заново — так ломают застой.`, { failStreak: 0, stall: 0, memo: 'вес снижен из-за плато — работай чисто, разгоняемся заново' })
       }
+      // явно сильнее: во всех подходах на 2+ повтора больше верха диапазона → сразу два шага
+      const strong = top && counted.every((s) => s.reps >= item.repsMax + 2)
+      if (strong && step > 0)
+        return out('increase', work + 2 * step, `Во всех подходах заметно больше ${item.repsMax}. Прибавляем сразу два шага: следующий раз ${kgLabel(ex, work + 2 * step)} (+${fmtKg(2 * step)} кг${ex.dumbbellPair ? ' на гантель' : ''}).`, { failStreak: 0 })
       if (top && step > 0) return out('increase', work + step, `Верх диапазона взят. Следующий раз ${kgLabel(ex, work + step)} (+${fmtKg(step)} кг), снова с низа.`, { failStreak: 0 })
       if (tail && step > 0) {
         if (tailFail >= 2) {

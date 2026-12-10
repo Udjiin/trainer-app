@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { dayInfo, weekDates } from './calendar'
-import { LAG_SESSIONS, adviseNextSet, e1rm, estimateMin, lightReason, planWorkout, preWorkoutTriggers, progressExercise, roundDown, subStartKg } from './coach'
+import { LAG_SESSIONS, adviseNextSet, repTargets, e1rm, estimateMin, lightReason, planWorkout, preWorkoutTriggers, progressExercise, roundDown, subStartKg } from './coach'
 import { ALTS, EXERCISES } from '../data/program'
 import { HOWTO } from '../data/howto'
 import type { SetLog } from './types'
@@ -337,5 +337,24 @@ describe('жим по таблице учитывает прошлый раз', 
   it('взял — идём по таблице', () => {
     const p = planWorkout('upperA', dayInfo('2026-12-13'), { bench: { exerciseId: 'bench', weight: 57.5, failStreak: 0 } })
     expect(p.items[0].kg).toBe(57.5)
+  })
+})
+
+describe('прогрессия по моим подходам', () => {
+  const inc = { ...planWorkout('upperB', dayInfo('2026-12-23'), {}).items[1], rir: 2 }
+  it('цель на каждый подход: тот же вес → +1, не выше верха', () => {
+    const it0 = { ...inc, kg: 20, sets: 3, repsMin: 8, repsMax: 10 }
+    expect(repTargets(it0, [set(20, 10, 2), set(20, 9, 2), set(20, 8, 2)])).toEqual([10, 10, 9])
+    expect(repTargets(it0, [set(18, 10, 2)])).toBeNull()
+  })
+  it('первый подход сильно легче цели → вес сразу вверх', () => {
+    const a = adviseNextSet({ ...inc, kg: 20, repsMin: 8, repsMax: 10 }, set(20, 14, 4))
+    expect(a.kind).toBe('up')
+    expect(a.kg).toBe(22)
+  })
+  it('во всех подходах на 2+ больше верха → два шага', () => {
+    const it0 = { ...inc, kg: 20, sets: 2, baseSets: 2, repsMin: 8, repsMax: 10 }
+    const d = progressExercise(it0, [set(20, 12, 3), set(20, 12, 3)], undefined, { week: 3, light: false })!
+    expect(d.newKg).toBe(24)
   })
 })

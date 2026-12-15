@@ -9,7 +9,7 @@ import { e1rm, fmtKg } from '../engine/coach'
 import { Icon, Sheet, cx } from './kit'
 
 /** Две фазы упражнения, сменяют друг друга — получается «анимация» движения. */
-export function ExercisePhotos({ id, className, fill }: { id: string; className?: string; fill?: boolean }) {
+export function ExercisePhotos({ id, className, fill, dots = true }: { id: string; className?: string; fill?: boolean; dots?: boolean }) {
   const [phase, setPhase] = useState<0 | 1>(0)
   useEffect(() => {
     const t = setInterval(() => setPhase((p) => (p ? 0 : 1)), 1300)
@@ -20,10 +20,10 @@ export function ExercisePhotos({ id, className, fill }: { id: string; className?
     <div className={cx('relative overflow-hidden rounded-3xl bg-white', className)}>
       <img src={exImg(id, 0)} alt="" className={cx('block w-full object-cover', fill ? 'absolute inset-0 h-full' : 'aspect-[4/3]')} />
       <img src={exImg(id, 1)} alt="" className={cx('absolute inset-0 h-full w-full object-cover transition-opacity duration-500', phase ? 'opacity-100' : 'opacity-0')} />
-      <div className="absolute bottom-2.5 left-1/2 flex -translate-x-1/2 gap-1.5 rounded-full bg-black/50 px-2.5 py-1.5 backdrop-blur">
+      {dots && <div className="absolute bottom-2.5 left-1/2 flex -translate-x-1/2 gap-1.5 rounded-full bg-black/50 px-2.5 py-1.5 backdrop-blur">
         <span className={cx('h-1.5 w-4 rounded-full transition', phase === 0 ? 'bg-lime' : 'bg-white/40')} />
         <span className={cx('h-1.5 w-4 rounded-full transition', phase === 1 ? 'bg-lime' : 'bg-white/40')} />
-      </div>
+      </div>}
     </div>
   )
 }
@@ -49,9 +49,9 @@ export function ExerciseSheet({ id, onClose, swapName }: { id: string | null; on
       {id && ex && (
         <div className="space-y-4">
           {swapName && <div className="-mt-3 text-[13px] text-mute">замена для: {ex.name}. Картинки и советы — для исходного упражнения.</div>}
-          <div className="flex rounded-2xl bg-card2 p-1">
+          <div className="flex rounded-[10px] bg-[#767680]/25 p-0.5">
             {(['how', 'history'] as Tab[]).map((t) => (
-              <button key={t} onClick={() => setTab(t)} className={cx('press h-10 flex-1 rounded-xl text-[15px] font-semibold', tab === t ? 'bg-ink text-black' : 'text-mute')}>
+              <button key={t} onClick={() => setTab(t)} className={cx('press h-8 flex-1 rounded-[8px] text-[14px] font-semibold', tab === t ? 'bg-[#636366] text-white' : 'text-mute')}>
                 {t === 'how' ? 'Как делать' : 'Моя история'}
               </button>
             ))}
@@ -157,7 +157,7 @@ function History({ id }: { id: string }) {
                   <XAxis dataKey="d" stroke="#8b919c" fontSize={11} tickLine={false} axisLine={false} />
                   <YAxis domain={['dataMin - 5', 'dataMax + 5']} stroke="#8b919c" fontSize={11} tickLine={false} axisLine={false} />
                   <Tooltip contentStyle={{ background: '#1d2026', border: 'none', borderRadius: 12 }} formatter={(v) => [`${v} кг`, 'рабочий вес']} />
-                  <Line dataKey="top" stroke="#c8f25a" strokeWidth={3} dot={{ r: 3.5, fill: '#c8f25a' }} isAnimationActive={false} />
+                  <Line dataKey="top" stroke="#3ecf8e" strokeWidth={3} dot={{ r: 3.5, fill: '#3ecf8e' }} isAnimationActive={false} />
                 </LineChart>
               </ResponsiveContainer>
             </div>

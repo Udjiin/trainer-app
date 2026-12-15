@@ -137,7 +137,7 @@ export function More() {
           <Row icon="shield" title="Техника" sub="Чек-листы: присед, румынская тяга" onClick={() => setPanel('technique')} tone="text-lime" />
           <Row icon="leaf" title="Питание" sub={`${NUTRITION.kcal} · белок ${NUTRITION.protein}`} onClick={() => setPanel('nutrition')} tone="text-ember" />
           <Row icon="flame" title="Мобильность" sub="Комплекс на дни отдыха" onClick={() => setPanel('mobility')} tone="text-rose" />
-          <Row icon="info" title="Правила тренера" sub="Как Trainer меняет веса" onClick={() => setPanel('rules')} />
+          <Row icon="info" title="Правила тренера" sub="Как тренер меняет веса" onClick={() => setPanel('rules')} />
         </Card>
 
         <div className="-mb-1 px-1 pt-2 eyebrow text-mute">Зал</div>

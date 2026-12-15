@@ -19,17 +19,17 @@
 }
 
 @theme {
-  --color-bg: #0a0b0d;
-  --color-card: #15171b;
-  --color-card2: #1d2026;
-  --color-line: #2a2e36;
-  --color-ink: #f3f4f6;
-  --color-lime: #c8f25a;
-  --color-lime-dim: #9fc23f;
-  --color-ember: #ff7a45;
-  --color-sky: #6cc6ff;
+  --color-bg: #000000;
+  --color-card: #121214;
+  --color-card2: #1c1c1f;
+  --color-line: #2a2a2e;
+  --color-ink: #ffffff;
+  --color-lime: #3ecf8e;
+  --color-lime-dim: #2ea873;
+  --color-ember: #ff9f5a;
+  --color-sky: #8cc4f5;
   --color-rose: #ff5d73;
-  --color-ok: #34d27b;
+  --color-ok: #3ecf8e;
   --font-sans: 'Inter Variable', -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Roboto, sans-serif;
   /* мягче тяжёлые начертания и плотнее крупный текст — как в iOS-приложениях */
   --font-weight-medium: 520;
@@ -39,7 +39,7 @@
   --tracking-tight: -0.028em;
   --tracking-wider: 0.07em;
   --tracking-widest: 0.12em;
-  --color-mute: #8e94a0;
+  --color-mute: #8e8e93;
 }
 
 @layer base {
@@ -152,7 +152,25 @@ h2,
 }
 
 .glow {
-  box-shadow: 0 0 0 1px rgb(200 242 90 / 0.35), 0 10px 40px -10px rgb(200 242 90 / 0.45);
+  box-shadow: 0 10px 36px -12px rgb(62 207 142 / 0.55);
+}
+
+/* стекло как в iOS: размытие под панелью и тонкая светлая кромка */
+.glass {
+  background: rgb(38 38 42 / 0.5);
+  -webkit-backdrop-filter: blur(24px) saturate(1.6);
+  backdrop-filter: blur(24px) saturate(1.6);
+  border: 0.5px solid rgb(255 255 255 / 0.12);
+}
+.glass-strong {
+  background: rgb(24 24 27 / 0.78);
+  -webkit-backdrop-filter: blur(28px) saturate(1.6);
+  backdrop-filter: blur(28px) saturate(1.6);
+  border: 0.5px solid rgb(255 255 255 / 0.1);
+}
+/* затемнение фото снизу в чёрный фон */
+.photo-fade {
+  background: linear-gradient(180deg, rgb(0 0 0 / 0.55) 0%, rgb(0 0 0 / 0) 22%, rgb(0 0 0 / 0) 48%, #000 100%);
 }
 
 .press:active {

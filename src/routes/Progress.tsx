@@ -101,7 +101,7 @@ export function Progress() {
             <ResponsiveContainer>
               <LineChart data={benchData} margin={{ top: 8, right: 12, left: -18, bottom: 0 }}>
                 <CartesianGrid stroke="#2a2e36" vertical={false} />
-                <XAxis dataKey="t" type="number" scale="time" domain={[ts(START_DATE), Math.max(ts(TEST_DATE), benchSeries.at(-1)?.t ?? 0)]} tickFormatter={(t) => shortDate(new Date(t).toISOString().slice(0, 10))} {...axis} />
+                <XAxis dataKey="t" type="number" scale="time" domain={[ts(START_DATE), Math.max(ts(TEST_DATE), benchSeries.at(-1)?.t ?? 0)]} ticks={[ts(START_DATE), Math.round((ts(START_DATE) + ts(TEST_DATE)) / 2), ts(TEST_DATE)]} padding={{ left: 12, right: 22 }} tickFormatter={(t) => shortDate(new Date(t).toISOString().slice(0, 10))} {...axis} />
                 <YAxis domain={[60, 105]} {...axis} />
                 <ReferenceLine y={BENCH_GOAL} stroke="#ff7a45" strokeDasharray="4 4" label={{ value: '100', fill: '#ff7a45', fontSize: 11, position: 'insideTopRight' }} />
                 <Tooltip
@@ -110,7 +110,7 @@ export function Progress() {
                   formatter={(v, n) => [`${v} кг`, n === 'plan' ? 'план' : '1ПМ']}
                 />
                 <Line dataKey="plan" stroke="#8b919c" strokeDasharray="5 5" dot={false} connectNulls isAnimationActive={false} />
-                <Line dataKey="e" stroke="#c8f25a" strokeWidth={3} dot={{ r: 4, fill: '#c8f25a' }} connectNulls isAnimationActive={false} />
+                <Line dataKey="e" stroke="#3ecf8e" strokeWidth={3} dot={{ r: 4, fill: '#3ecf8e' }} connectNulls isAnimationActive={false} />
               </LineChart>
             </ResponsiveContainer>
           </div>

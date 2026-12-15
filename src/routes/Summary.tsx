@@ -7,7 +7,8 @@ import { db } from '../db'
 import { humanDate } from '../engine/calendar'
 import { e1rm, fmtKg } from '../engine/coach'
 import type { SetLog } from '../engine/types'
-import { Button, Card, Icon, Pill, TrainerSays, cx } from '../ui/kit'
+import { HOWTO, exImg } from '../data/howto'
+import { Button, Card, Icon, TrainerSays, cx } from '../ui/kit'
 
 export function Summary() {
   const { id: idStr } = useParams()
@@ -41,93 +42,91 @@ export function Summary() {
   const benchSets = sets.filter((s) => s.exerciseId === 'bench')
   const benchE = benchSets.length ? Math.max(...benchSets.map((s) => e1rm(s.weight, s.reps))) : null
 
+  const firstEx = DAYS[w.dayId].items.map((p) => p.exerciseId).find((x) => HOWTO[x])
+  const evBy = new Map(events.map((e) => [e.exerciseId, e]))
+  const rows = (compare ?? []).map((c) => ({ ...c, ev: evBy.get(c.ex) }))
+  // упражнения без подходов, но с решением (на всякий случай) — в конец
+  for (const e of events) if (!rows.some((r) => r.ex === e.exerciseId)) rows.push({ ex: e.exerciseId, now: [], before: [], ev: e })
+
   return (
-    <div className="rise safe-top px-5 pb-10">
-      <div className="pt-6 text-center">
-        <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-lime text-black">
-          <Icon name="check" size={32} />
-        </div>
-        <div className="mt-3 eyebrow text-mute">
-          {humanDate(w.date)} · неделя {w.week}
-        </div>
-        <h1 className="text-[30px] font-bold">{DAYS[w.dayId].title} — готово</h1>
-      </div>
-
-      <div className="mt-5 grid grid-cols-3 gap-2">
-        {[
-          ['Время', `${mins} мин`],
-          ['Подходы', String(sets.length)],
-          ['Тоннаж', `${(tonnage / 1000).toFixed(1).replace('.', ',')} т`],
-        ].map(([k, v]) => (
-          <Card key={k} className="text-center">
-            <div className="text-[12px] text-mute">{k}</div>
-            <div className="mt-1 text-[22px] font-bold tabular">{v}</div>
-          </Card>
-        ))}
-      </div>
-
-      {benchE && (
-        <Card className="mt-3 flex items-center justify-between">
-          <span className="text-mute">Жим, оценка 1ПМ</span>
-          <span className="text-[22px] font-bold tabular text-lime">{fmtKg(Math.round(benchE * 2) / 2)} кг</span>
-        </Card>
-      )}
-
-      <div className="mt-5">{w.verdict && <TrainerSays lines={w.verdict} />}</div>
-
-      {compare && compare.some((c) => c.before.length) && (
-        <div className="mt-5">
-          <h2 className="mb-2 px-1 eyebrow text-mute">Было и стало</h2>
-          <div className="space-y-1.5">
-            {compare.map((c) => {
-              const d = diffText(c.before, c.now)
-              return (
-                <Card key={c.ex} className="py-3">
-                  <div className="flex items-center justify-between gap-3">
-                    <span className="min-w-0 truncate font-medium">{EXERCISES[c.ex]?.short ?? EXERCISES[c.ex]?.name}</span>
-                    {d && <span className={cx('shrink-0 text-[14px] font-bold tabular', d.tone)}>{d.text}</span>}
-                  </div>
-                  <div className="mt-1 text-[13px] tabular text-mute">
-                    {c.before.length ? <>{setsLine(c.before)} → <span className="text-ink">{setsLine(c.now)}</span></> : <>первый раз: <span className="text-ink">{setsLine(c.now)}</span></>}
-                  </div>
-                </Card>
-              )
-            })}
+    <div className="rise pb-10">
+      <div className="relative h-[280px] overflow-hidden">
+        {firstEx && <img src={exImg(firstEx, 1)} alt="" className="absolute inset-0 h-full w-full object-cover brightness-90 saturate-[0.7]" />}
+        <div className="photo-fade absolute inset-0" />
+        <div className="absolute inset-x-0 bottom-0 px-5 pb-2">
+          <div className="flex h-9 w-9 items-center justify-center rounded-full bg-lime text-black">
+            <Icon name="check" size={20} />
           </div>
+          <div className="mt-3 eyebrow text-lime">
+            {humanDate(w.date)} · неделя {w.week}
+          </div>
+          <h1 className="mt-1 text-[30px] font-bold leading-[1.08]">{DAYS[w.dayId].title}</h1>
         </div>
-      )}
+      </div>
 
-      {events.length > 0 && (
-        <div className="mt-5">
-          <h2 className="mb-2 px-1 eyebrow text-mute">В следующий раз</h2>
-          <div className="space-y-1.5">
-            {events.map((e) => (
-              <Card key={e.id} className="py-3">
-                <div className="flex items-center justify-between gap-3">
-                  <span className="min-w-0 truncate font-medium">{EXERCISES[e.exerciseId]?.short ?? EXERCISES[e.exerciseId]?.name}</span>
-                  <span className="flex shrink-0 items-center gap-2 tabular">
-                    {e.newKg !== null && e.newKg !== e.oldKg ? (
-                      <>
-                        <span className="text-mute line-through">{fmtKg(e.oldKg)}</span>
-                        <span className={cx('font-bold', e.action === 'decrease' ? 'text-ember' : 'text-lime')}>{fmtKg(e.newKg)} кг</span>
-                      </>
-                    ) : (
-                      <Pill>{fmtKg(e.newKg ?? e.oldKg)} кг</Pill>
+      <div className="space-y-3 px-3 pt-3">
+        <div className="flex rounded-[22px] bg-card py-3">
+          {[
+            ['Время', `${mins} мин`],
+            ['Подходы', String(sets.length)],
+            ['Тоннаж', `${(tonnage / 1000).toFixed(1).replace('.', ',')} т`],
+            ...(benchE ? [['Жим 1ПМ', `${fmtKg(Math.round(benchE * 2) / 2)} кг`]] : []),
+          ].map(([k, v], i) => (
+            <div key={k} className={cx('flex-1 text-center', i > 0 && 'border-l border-white/[0.07]')}>
+              <div className="text-[12px] text-mute">{k}</div>
+              <div className={cx('mt-0.5 text-[19px] font-semibold tabular', k === 'Жим 1ПМ' && 'text-lime')}>{v}</div>
+            </div>
+          ))}
+        </div>
+
+        {w.verdict && <TrainerSays lines={w.verdict} />}
+
+        {rows.length > 0 && (
+          <div>
+            <h2 className="mb-2 mt-4 px-2 eyebrow text-mute">Упражнения</h2>
+            <div className="overflow-hidden rounded-[22px] bg-card">
+              {rows.map((c, i) => {
+                const d = diffText(c.before, c.now)
+                const e = c.ev
+                const changed = e && e.newKg !== null && e.newKg !== e.oldKg
+                return (
+                  <div key={c.ex} className={cx('px-4 py-3', i > 0 && 'border-t border-white/[0.06]')}>
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="min-w-0 truncate text-[16px] font-medium">{EXERCISES[c.ex]?.short ?? EXERCISES[c.ex]?.name}</span>
+                      {d && <span className={cx('shrink-0 text-[14px] font-semibold tabular', d.tone)}>{d.text}</span>}
+                    </div>
+                    {c.now.length > 0 && (
+                      <div className="mt-0.5 text-[13px] tabular text-mute">
+                        {c.before.length ? <>{setsLine(c.before)} → <span className="text-ink">{setsLine(c.now)}</span></> : <>первый раз: <span className="text-ink">{setsLine(c.now)}</span></>}
+                      </div>
                     )}
-                  </span>
-                </div>
-                <div className="mt-1 text-[13px] text-mute">{e.reason}</div>
-              </Card>
-            ))}
+                    {e && (
+                      <div className="mt-2 flex items-start gap-2.5 rounded-2xl bg-white/[0.04] px-3 py-2">
+                        <span className="shrink-0 text-[13px] tabular">
+                          {changed ? (
+                            <>
+                              <span className="text-mute line-through">{fmtKg(e.oldKg)}</span> <span className={cx('font-semibold', e.action === 'decrease' ? 'text-ember' : 'text-lime')}>{fmtKg(e.newKg)} кг</span>
+                            </>
+                          ) : (
+                            <span className="font-semibold">{fmtKg(e.newKg ?? e.oldKg)} кг</span>
+                          )}
+                        </span>
+                        <span className="min-w-0 text-[13px] leading-snug text-mute">{e.reason}</span>
+                      </div>
+                    )}
+                  </div>
+                )
+              })}
+            </div>
+            <div className="mt-1.5 px-2 text-[12px] text-mute">В плашке — вес на следующую тренировку и почему.</div>
           </div>
-        </div>
-      )}
+        )}
 
-      <Button className="mt-6 w-full" onClick={() => nav('/', { replace: true })}>
+      <Button className="mt-5 w-full" onClick={() => nav('/', { replace: true })}>
         Готово
       </Button>
       {!confirmDel ? (
-        <button onClick={() => setConfirmDel(true)} className="press mt-4 w-full py-2 text-center text-[15px] font-semibold text-rose">
+        <button onClick={() => setConfirmDel(true)} className="press mt-2 w-full py-2 text-center text-[15px] font-medium text-rose">
           Удалить тренировку
         </button>
       ) : (
@@ -149,6 +148,7 @@ export function Summary() {
           </div>
         </Card>
       )}
+      </div>
     </div>
   )
 }

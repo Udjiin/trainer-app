@@ -8,7 +8,7 @@ export function cx(...c: (string | false | null | undefined)[]) {
 
 export function Card({ children, className, onClick }: { children: ReactNode; className?: string; onClick?: () => void }) {
   return (
-    <div onClick={onClick} className={cx('rounded-3xl bg-card p-4', onClick && 'press cursor-pointer', className)}>
+    <div onClick={onClick} className={cx('rounded-[22px] bg-card p-4', onClick && 'press cursor-pointer', className)}>
       {children}
     </div>
   )
@@ -32,7 +32,7 @@ export function Button({
 }) {
   const k: Record<BtnKind, string> = {
     primary: 'bg-lime text-black font-semibold',
-    soft: 'bg-card2 text-ink font-medium',
+    soft: 'bg-white/[0.08] text-ink font-medium',
     ghost: 'bg-transparent text-mute font-medium',
     danger: 'bg-rose/15 text-rose font-semibold',
   }
@@ -41,7 +41,7 @@ export function Button({
       type={type}
       disabled={disabled}
       onClick={onClick}
-      className={cx('press flex h-14 items-center justify-center gap-2 rounded-2xl px-5 text-[17px] disabled:opacity-40', k[kind], className)}
+      className={cx('press flex h-14 items-center justify-center gap-2 rounded-full px-6 text-[17px] disabled:opacity-40', k[kind], className)}
     >
       {children}
     </button>
@@ -50,7 +50,7 @@ export function Button({
 
 export function Header({ title, sub, right, back }: { title: string; sub?: string; right?: ReactNode; back?: () => void }) {
   return (
-    <div className="safe-top sticky top-0 z-20 bg-bg/85 px-5 pb-3 backdrop-blur-xl">
+    <div className="safe-top sticky top-0 z-20 bg-bg/80 px-5 pb-3 backdrop-blur-2xl">
       <div className="flex items-end justify-between gap-3 pt-2">
         <div className="min-w-0">
           {back && (
@@ -59,7 +59,7 @@ export function Header({ title, sub, right, back }: { title: string; sub?: strin
             </button>
           )}
           {sub && <div className="eyebrow text-mute">{sub}</div>}
-          <h1 className="truncate text-[32px] font-bold leading-[1.15] tracking-tight">{title}</h1>
+          <h1 className="truncate text-[34px] font-bold leading-[1.12] tracking-tight">{title}</h1>
         </div>
         {right}
       </div>
@@ -89,10 +89,10 @@ export function Stepper({
   const dec = () => onChange(Math.max(min, Math.round((value - step) * 100) / 100))
   const inc = () => onChange(Math.round((value + step) * 100) / 100)
   return (
-    <div className="min-w-0 flex-1 rounded-2xl bg-card2 p-2">
+    <div className="min-w-0 flex-1 rounded-[20px] bg-white/[0.06] p-2">
       <div className="text-center eyebrow text-mute">{label}</div>
       <div className="mt-1 flex items-center justify-between">
-        <button onClick={dec} className="press flex h-12 w-10 shrink-0 items-center justify-center rounded-xl bg-bg/60 text-2xl text-ink" aria-label="меньше">
+        <button onClick={dec} className="press flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/[0.08] text-[22px] font-light text-ink" aria-label="меньше">
           −
         </button>
         <div className="tabular min-w-0 flex-1 text-center">
@@ -117,7 +117,7 @@ export function Stepper({
           />
           {unit && <div className="-mt-1 text-[11px] text-mute">{unit}</div>}
         </div>
-        <button onClick={inc} className="press flex h-12 w-10 shrink-0 items-center justify-center rounded-xl bg-bg/60 text-2xl text-ink" aria-label="больше">
+        <button onClick={inc} className="press flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/[0.08] text-[22px] font-light text-ink" aria-label="больше">
           +
         </button>
       </div>
@@ -145,8 +145,8 @@ export function Chips<T extends string | number>({
           key={String(o)}
           onClick={() => onChange(o)}
           className={cx(
-            'press h-12 flex-1 rounded-xl text-[17px] font-semibold tabular',
-            value === o ? (tone === 'lime' ? 'bg-lime text-black' : 'bg-rose text-white') : 'bg-card2 text-ink',
+            'press h-12 flex-1 rounded-full text-[16px] font-semibold tabular',
+            value === o ? (tone === 'lime' ? 'bg-lime text-black' : 'bg-rose text-white') : 'bg-white/[0.08] text-ink',
           )}
         >
           {render ? render(o) : String(o)}
@@ -208,7 +208,7 @@ export function Sheet({ open, onClose, children, title }: { open: boolean; onClo
 
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-end justify-center">
-      <div className="fade absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} />
+      <div className="fade absolute inset-0 bg-black/55" onClick={onClose} />
       <div className="sheet relative w-full max-w-lg">
       <div
         ref={panel}
@@ -216,13 +216,13 @@ export function Sheet({ open, onClose, children, title }: { open: boolean; onClo
         onTouchMove={onMove}
         onTouchEnd={onEnd}
         style={{ transform: drag ? `translateY(${drag}px)` : undefined, transition: startY.current === null ? 'transform 0.2s ease' : 'none' }}
-        className="safe-bottom max-h-[88vh] w-full overflow-y-auto overscroll-contain rounded-t-[28px] bg-card px-5"
+        className="glass-strong safe-bottom max-h-[88vh] w-full overflow-y-auto overscroll-contain rounded-t-[32px] px-5"
       >
-        <div className="sticky top-0 z-10 -mx-5 mb-3 bg-card px-5 pb-2 pt-2.5">
-          <div className="mx-auto h-1.5 w-10 rounded-full bg-line" />
+        <div className="sticky top-0 z-10 -mx-5 mb-3 px-5 pb-2 pt-2.5">
+          <div className="mx-auto h-[5px] w-9 rounded-full bg-white/25" />
           <div className="mt-2 flex items-start justify-between gap-3">
             <h2 className="min-w-0 text-[21px] font-bold leading-tight">{title}</h2>
-            <button onClick={onClose} className="press -mr-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-card2 text-mute" aria-label="закрыть">
+            <button onClick={onClose} className="press -mr-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/[0.1] text-mute" aria-label="закрыть">
               <Icon name="close" size={18} />
             </button>
           </div>
@@ -243,7 +243,7 @@ export function Ring({ progress, size = 220, stroke = 12, children, color = 'var
   return (
     <div className="relative" style={{ width: size, height: size }}>
       <svg width={size} height={size} className="-rotate-90">
-        <circle cx={size / 2} cy={size / 2} r={r} stroke="var(--color-line)" strokeWidth={stroke} fill="none" />
+        <circle cx={size / 2} cy={size / 2} r={r} stroke="rgb(255 255 255 / 0.1)" strokeWidth={stroke} fill="none" />
         <circle
           cx={size / 2}
           cy={size / 2}
@@ -264,7 +264,7 @@ export function Ring({ progress, size = 220, stroke = 12, children, color = 'var
 
 export function Pill({ children, tone = 'mute' }: { children: ReactNode; tone?: 'mute' | 'lime' | 'ember' | 'sky' | 'rose' }) {
   const t = {
-    mute: 'bg-card2 text-mute',
+    mute: 'bg-white/[0.08] text-mute',
     lime: 'bg-lime/15 text-lime',
     ember: 'bg-ember/15 text-ember',
     sky: 'bg-sky/15 text-sky',
@@ -274,16 +274,19 @@ export function Pill({ children, tone = 'mute' }: { children: ReactNode; tone?: 
 }
 
 export function TrainerSays({ lines, compact }: { lines: string[]; compact?: boolean }) {
+  // заметка тренера: без «чата» — тонкая зелёная линия слева и спокойный текст
   return (
-    <div className="flex gap-3">
-      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-lime text-[15px] font-black text-black">T</div>
-      <div className={cx('min-w-0 flex-1 rounded-2xl rounded-tl-md bg-card2 px-4 py-3', compact ? 'text-[15px]' : 'text-[16px]')}>
-        <div className="mb-0.5 eyebrow text-lime">Trainer</div>
-        {lines.map((l, i) => (
-          <p key={i} className="leading-snug [&+p]:mt-1.5">
-            {l}
-          </p>
-        ))}
+    <div className={cx('rounded-[22px] bg-card py-3.5 pl-4 pr-4', compact ? 'text-[15px]' : 'text-[16px]')}>
+      <div className="flex gap-3">
+        <div className="w-[3px] shrink-0 rounded-full bg-lime/80" />
+        <div className="min-w-0 flex-1">
+          <div className="mb-1 eyebrow text-lime">Тренер</div>
+          {lines.map((l, i) => (
+            <p key={i} className="leading-snug text-ink/90 [&+p]:mt-1.5">
+              {l}
+            </p>
+          ))}
+        </div>
       </div>
     </div>
   )
@@ -311,6 +314,10 @@ const ICONS: Record<string, string> = {
   dumbbell: 'M3 10v4m3-6v8m3-4h6m3-4v8m3-6v4',
   plus: 'M12 5v14M5 12h14',
   bolt: 'M13 2 4 14h7l-1 8 9-12h-7l1-8Z',
+  list: 'M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01',
+  minus: 'M5 12h14',
+  later: 'M12 7v5l3 2M21 12a9 9 0 1 1-3-6.7M21 4v4h-4',
+  dots: 'M6 12h.01M12 12h.01M18 12h.01',
 }
 
 export function Icon({ name, size = 22, className }: { name: keyof typeof ICONS | string; size?: number; className?: string }) {

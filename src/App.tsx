@@ -32,16 +32,17 @@ function TabBar() {
   const { pathname } = useLocation()
   if (pathname.startsWith('/workout') || pathname.startsWith('/summary')) return null
   return (
-    <nav className="safe-bottom fixed inset-x-0 bottom-0 z-30 border-t border-line/60 bg-bg/85 backdrop-blur-xl">
-      <div className="mx-auto flex max-w-lg">
+    // плавающая стеклянная панель вкладок, как в iOS
+    <nav className="fixed inset-x-0 bottom-0 z-30 px-4" style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 12px)' }}>
+      <div className="glass mx-auto flex h-[62px] max-w-md items-center rounded-full px-2 shadow-[0_8px_30px_rgba(0,0,0,0.5)]">
         {TABS.map((t) => (
           <NavLink
             key={t.to}
             to={t.to}
             end={t.to === '/'}
-            className={({ isActive }) => cx('press flex flex-1 flex-col items-center gap-0.5 pt-2 text-[11px] font-medium', isActive ? 'text-lime' : 'text-mute')}
+            className={({ isActive }) => cx('press flex h-[50px] flex-1 flex-col items-center justify-center gap-0.5 rounded-full text-[11px] font-semibold', isActive ? 'bg-white/[0.1] text-lime' : 'text-ink/60')}
           >
-            <Icon name={t.icon} size={24} />
+            <Icon name={t.icon} size={22} />
             {t.label}
           </NavLink>
         ))}

@@ -9,6 +9,7 @@ import { applyShift, resetShift } from '../actions'
 import { estimateMin, fmtKg, lightReason, planWorkout, tiredMain, tiredMuscles } from '../engine/coach'
 import { useCycleBase, useStates, useWorkouts } from '../ui/hooks'
 import { ExerciseSheet, ExerciseThumb } from '../ui/ExerciseSheet'
+import { HOWTO, exImg } from '../data/howto'
 import { setsText, weightText } from '../ui/format'
 import { Button, Card, Icon, Pill, TrainerSays, cx } from '../ui/kit'
 import { BodySheet } from '../ui/BodySheet'
@@ -84,6 +85,7 @@ export function Today() {
   const [short, setShort] = useState(false)
   const plan = isTraining ? planWorkout(sel.slot as DayId, { ...sel, benchBase: base, comeback }, states, !!lightWhy, {}, { short }) : null
   const canShort = !!plan && !plan.light && !todayDone
+  const heroEx = plan?.items.map((i) => i.exercise.id).find((x) => HOWTO[x])
   const newCycle = target.cycle > 1 && target.week === 1
   const bench = states.bench?.bestE1rm ?? 77
   const doneThisWeek = dates.filter(isDone).length
@@ -133,20 +135,11 @@ export function Today() {
               <button
                 key={iso}
                 onClick={() => setSelIso(iso)}
-                className={cx(
-                  'press flex flex-1 flex-col items-center gap-1 rounded-2xl py-2 ring-2 transition',
-                  isToday ? 'bg-lime text-black' : 'bg-card',
-                  picked && !isToday ? 'ring-ink' : picked ? 'ring-lime/40 ring-offset-2 ring-offset-bg' : 'ring-transparent',
-                )}
+                className={cx('press flex flex-1 flex-col items-center gap-1 rounded-full py-2.5 transition', picked ? 'bg-white text-black' : 'bg-card')}
               >
-                <span className={cx('text-[11px] font-semibold uppercase', isToday ? 'text-black/70' : 'text-mute')}>{weekdayShort(iso)}</span>
-                <span className="text-[16px] font-bold tabular">{Number(iso.slice(8))}</span>
-                <span
-                  className={cx(
-                    'h-2 w-2 rounded-full',
-                    ok ? (isToday ? 'bg-black' : 'bg-ok') : miss ? 'bg-rose' : rest ? 'bg-transparent' : isToday ? 'bg-black/40' : 'bg-line',
-                  )}
-                />
+                <span className={cx('text-[11px] font-semibold uppercase', picked ? 'text-black/55' : isToday ? 'text-lime' : 'text-mute')}>{weekdayShort(iso)}</span>
+                <span className={cx('text-[17px] font-semibold tabular', !picked && isToday && 'text-lime')}>{Number(iso.slice(8))}</span>
+                <span className={cx('h-1.5 w-1.5 rounded-full', ok ? 'bg-lime' : miss ? 'bg-rose' : rest ? 'bg-transparent' : picked ? 'bg-black/25' : 'bg-white/20')} />
               </button>
             )
           })}
@@ -172,19 +165,24 @@ export function Today() {
 
         {/* основная карточка дня */}
         {isTraining && plan && !active && (
-          <div className="overflow-hidden rounded-[28px] bg-gradient-to-br from-[#1f2a10] via-card to-card p-5">
+          <div className="overflow-hidden rounded-[28px] bg-card">
+            <div className="relative -mb-2 h-[200px]">
+              {heroEx && <img src={exImg(heroEx, 1)} alt="" className="absolute inset-0 h-full w-full object-cover brightness-90 saturate-[0.7]" />}
+              <div className="absolute inset-0 bg-gradient-to-b from-transparent via-transparent to-card" />
+            </div>
+            <div className="relative px-5 pb-5">
             <div className="eyebrow text-lime">
               {beforeStart ? `Вс, ${humanDate(START_DATE)}` : !isSelToday ? `${WEEKDAY_FULL[new Date(sel.date + 'T12:00').getDay()]}, ${humanDate(sel.date)}${plan.light ? ' · разгрузка' : ''}` : plan.light ? 'Лёгкая тренировка' : 'Тренировка дня'}
             </div>
-            <div className="mt-1 text-[30px] font-bold leading-none">{plan.title}</div>
+            <div className="mt-1 text-[30px] font-bold leading-[1.05]">{plan.title}</div>
             <div className="mt-1.5 text-[15px] text-mute">
               {plan.subtitle} · {plan.items.reduce((a, i) => a + i.sets, 0)} подх. · {plan.short ? `≈ ${estimateMin(plan.items)} мин` : '60–75 мин'}
             </div>
 
             {canShort && !isFuture && (
-              <div className="mt-4 flex rounded-2xl bg-black/25 p-1">
+              <div className="mt-4 flex rounded-[10px] bg-[#767680]/25 p-0.5">
                 {[false, true].map((v) => (
-                  <button key={String(v)} onClick={() => setShort(v)} className={cx('press h-9 flex-1 rounded-xl text-[14px] font-semibold', short === v ? 'bg-ink text-black' : 'text-mute')}>
+                  <button key={String(v)} onClick={() => setShort(v)} className={cx('press h-8 flex-1 rounded-[8px] text-[14px] font-semibold', short === v ? 'bg-[#636366] text-white' : 'text-mute')}>
                     {v ? 'Мало времени' : 'Полная'}
                   </button>
                 ))}
@@ -192,7 +190,7 @@ export function Today() {
             )}
             {/* главное действие — сразу под заголовком, без прокрутки */}
             {todayDone ? (
-              <div className="mt-4 flex items-center justify-center gap-2 rounded-2xl bg-lime/15 py-4 font-semibold text-lime">
+              <div className="mt-4 flex items-center justify-center gap-2 rounded-full bg-lime/15 py-4 font-semibold text-lime">
                 <Icon name="check" /> Сделано
               </div>
             ) : isFuture && canPull ? (
@@ -205,7 +203,7 @@ export function Today() {
                 </div>
               </>
             ) : isFuture ? (
-              <div className="mt-4 rounded-2xl bg-black/25 py-4 text-center text-[15px] text-mute">Запланировано на {humanDate(sel.date)}</div>
+              <div className="mt-4 rounded-full bg-white/[0.05] py-4 text-center text-[15px] text-mute">Запланировано на {humanDate(sel.date)}</div>
             ) : (
               <Button className="glow mt-4 w-full" onClick={() => start(sel.date, sel.slot as DayId, plan.short)}>
                 <Icon name="play" size={18} /> {beforeStart ? 'Начать сейчас' : plan.short ? 'Начать короткую' : isSelToday ? 'Начать тренировку' : 'Сделать сегодня'}
@@ -218,12 +216,12 @@ export function Today() {
               </button>
             )}
 
-            <div className="mt-3 space-y-1.5">
-              {plan.items.map((it) => (
+            <div className="mt-4">
+              {plan.items.map((it, i) => (
                 <button
                   key={it.exercise.id}
                   onClick={() => setExOpen(it.exercise.id)}
-                  className="press flex w-full items-center gap-3 rounded-2xl bg-black/25 p-2 pr-3.5 text-left"
+                  className={cx('press flex w-full items-center gap-3 py-2.5 text-left', i > 0 && 'border-t border-white/[0.06]')}
                 >
                   <ExerciseThumb id={it.exercise.id} />
                   <div className="min-w-0 flex-1">
@@ -237,7 +235,6 @@ export function Today() {
                   <div className="shrink-0 text-right text-[15px] font-bold tabular">{weightText(it)}</div>
                 </button>
               ))}
-              <div className="pt-1 text-center text-[12px] text-mute">Нажми на упражнение — покажу, как делать</div>
             </div>
 
             <details className="mt-3 text-[14px] text-mute">
@@ -256,6 +253,7 @@ export function Today() {
                 ))}
               </ul>
             </details>
+            </div>
           </div>
         )}
 

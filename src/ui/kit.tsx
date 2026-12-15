@@ -31,7 +31,7 @@ export function Button({
   type?: 'button' | 'submit'
 }) {
   const k: Record<BtnKind, string> = {
-    primary: 'bg-lime text-black font-semibold',
+    primary: 'bg-lime gloss text-black font-semibold',
     soft: 'bg-white/[0.08] text-ink font-medium',
     ghost: 'bg-transparent text-mute font-medium',
     danger: 'bg-rose/15 text-rose font-semibold',
@@ -222,7 +222,7 @@ export function Sheet({ open, onClose, children, title }: { open: boolean; onClo
           <div className="mx-auto h-[5px] w-9 rounded-full bg-white/25" />
           <div className="mt-2 flex items-start justify-between gap-3">
             <h2 className="min-w-0 text-[21px] font-bold leading-tight">{title}</h2>
-            <button onClick={onClose} className="press -mr-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/[0.1] text-mute" aria-label="закрыть">
+            <button onClick={onClose} className="press -mr-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-full glass-drop text-mute" aria-label="закрыть">
               <Icon name="close" size={18} />
             </button>
           </div>

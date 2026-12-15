@@ -41,7 +41,6 @@ export function Plan() {
       <Header sub={`Цикл ${cycle} · цель жима ${fmtKg(cycleGoal(base))} кг`} title="План" />
       <div className="space-y-3 px-5">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-mute">
-          <span>Нажми на день, чтобы увидеть упражнения</span>
           <span className="flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-full bg-ok" /> сделано</span>
           <span className="flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-full bg-rose" /> пропущено</span>
         </div>

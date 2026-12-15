@@ -10,7 +10,7 @@ import { estimateMin, fmtKg, lightReason, planWorkout, tiredMain, tiredMuscles }
 import { useCycleBase, useStates, useWorkouts } from '../ui/hooks'
 import { ExerciseSheet, ExerciseThumb } from '../ui/ExerciseSheet'
 import { HOWTO, exImg } from '../data/howto'
-import { setsText, weightText } from '../ui/format'
+import { setsShort, weightText } from '../ui/format'
 import { Button, Card, Icon, Pill, TrainerSays, cx } from '../ui/kit'
 import { BodySheet } from '../ui/BodySheet'
 import { NutritionSheet } from '../ui/NutritionSheet'
@@ -176,13 +176,13 @@ export function Today() {
             </div>
             <div className="mt-1 text-[30px] font-bold leading-[1.05]">{plan.title}</div>
             <div className="mt-1.5 text-[15px] text-mute">
-              {plan.subtitle} · {plan.items.reduce((a, i) => a + i.sets, 0)} подх. · {plan.short ? `≈ ${estimateMin(plan.items)} мин` : '60–75 мин'}
+              {plan.subtitle} · <span className="whitespace-nowrap">{plan.short ? `≈ ${estimateMin(plan.items)} мин` : '60–75 мин'}</span>
             </div>
 
             {canShort && !isFuture && (
-              <div className="mt-4 flex rounded-[10px] bg-[#767680]/25 p-0.5">
+              <div className="mt-4 flex rounded-full bg-white/[0.06] p-1">
                 {[false, true].map((v) => (
-                  <button key={String(v)} onClick={() => setShort(v)} className={cx('press h-8 flex-1 rounded-[8px] text-[14px] font-semibold', short === v ? 'bg-[#636366] text-white' : 'text-mute')}>
+                  <button key={String(v)} onClick={() => setShort(v)} className={cx('press h-8 flex-1 rounded-full text-[14px] font-semibold', short === v ? 'glass-drop text-white' : 'text-mute')}>
                     {v ? 'Мало времени' : 'Полная'}
                   </button>
                 ))}
@@ -212,7 +212,7 @@ export function Today() {
             {canSwap && (
               <button onClick={swapDays} className="press mt-2 flex w-full items-center justify-center gap-1.5 py-1.5 text-[14px] text-mute">
                 <Icon name="swap" size={15} className="shrink-0" />
-                <span className="truncate">{tomorrowSlot.startsWith('rest') ? 'Перенести на завтра' : `Поменять с завтра · ${DAYS[tomorrowSlot as DayId].title}`}</span>
+                <span className="truncate">{tomorrowSlot.startsWith('rest') ? 'Перенести на завтра' : 'Поменять с завтрашней'}</span>
               </button>
             )}
 
@@ -227,9 +227,9 @@ export function Today() {
                   <div className="min-w-0 flex-1">
                     <div className="truncate text-[15px] font-semibold">{it.exercise.short ?? it.exercise.name}</div>
                     <div className="text-[13px] leading-snug text-mute">
-                      {setsText(it)}
+                      {setsShort(it)}
                       {it.superset && <span className="text-sky"> · суперсет</span>}
-                      {sel.date === today && tired && tiredMain(it.exercise.id, tired) && <span className="text-ember"> · {MUSCLE_NAME[tiredMain(it.exercise.id, tired)!]} — вчера</span>}
+                      {sel.date === today && tired && tiredMain(it.exercise.id, tired) && <span className="text-ember"> · {MUSCLE_NAME[tiredMain(it.exercise.id, tired)!]} вчера</span>}
                     </div>
                   </div>
                   <div className="shrink-0 text-right text-[15px] font-bold tabular">{weightText(it)}</div>

@@ -366,14 +366,14 @@ export function WorkoutScreen() {
 
           {/* разминочные подходы */}
           {item.warmup && done.length === 0 && (
-            <div className="rounded-[24px] bg-card p-3">
-              <div className="mb-2 px-1 eyebrow text-mute">Разминка</div>
-              <div className="flex gap-1.5">
+            <div className="flex items-center gap-2 px-1">
+              <div className="w-[74px] shrink-0 pl-1 text-[13px] leading-tight text-mute">Разминка</div>
+              <div className="flex flex-1 gap-1.5">
                 {item.warmup.map((w, i) => {
                   const k = `${item.exercise.id}:${i}`
                   const on = wuDone.includes(k)
                   return (
-                    <button key={k} onClick={() => toggleWu(k)} className={cx('press flex h-10 flex-1 items-center justify-center gap-1 rounded-full text-[14px] tabular', on ? 'bg-lime/15 text-lime' : 'bg-white/[0.06] text-ink')}>
+                    <button key={k} onClick={() => toggleWu(k)} className={cx('press flex h-10 flex-1 items-center justify-center gap-1 rounded-full text-[14px] tabular', on ? 'bg-lime/15 text-lime' : 'bg-card text-ink')}>
                       {on && <Icon name="check" size={14} />}
                       {w}
                     </button>
@@ -474,7 +474,7 @@ export function WorkoutScreen() {
       {/* нижняя стеклянная панель действий, как таб-бар iOS */}
       {item && !resting && (
         <div className="fixed inset-x-0 bottom-0 z-30 px-4" style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 12px)' }}>
-          <div className="glass mx-auto flex h-[62px] max-w-md items-center justify-around rounded-full px-2 shadow-[0_8px_30px_rgba(0,0,0,0.5)]">
+          <div className="glass mx-auto flex h-[62px] max-w-md items-center justify-around rounded-full px-2">
             {actions.map((b, i) => (
               <button key={i} onClick={b.on} disabled={b.off} className="press flex h-[50px] flex-1 flex-col items-center justify-center gap-0.5 rounded-full text-[11px] font-semibold text-ink/75 disabled:opacity-30">
                 <Icon name={b.icon} size={20} />
@@ -496,7 +496,7 @@ export function WorkoutScreen() {
                   setIdx(i)
                   setListOpen(false)
                 }}
-                className={cx('press flex w-full items-center gap-3 rounded-2xl p-2 pr-3 text-left', i === cur ? 'bg-white/[0.1]' : '')}
+                className={cx('press flex w-full items-center gap-3 rounded-2xl p-2 pr-3 text-left', i === cur ? 'glass-drop' : '')}
               >
                 {HOWTO[it.exercise.id] ? <img src={exImg(it.exercise.id, 1)} alt="" className="h-12 w-12 shrink-0 rounded-xl object-cover" /> : <span className="h-12 w-12 shrink-0 rounded-xl bg-card2" />}
                 <span className="min-w-0 flex-1">

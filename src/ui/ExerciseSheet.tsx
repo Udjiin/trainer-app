@@ -49,9 +49,9 @@ export function ExerciseSheet({ id, onClose, swapName }: { id: string | null; on
       {id && ex && (
         <div className="space-y-4">
           {swapName && <div className="-mt-3 text-[13px] text-mute">замена для: {ex.name}. Картинки и советы — для исходного упражнения.</div>}
-          <div className="flex rounded-[10px] bg-[#767680]/25 p-0.5">
+          <div className="flex rounded-full bg-white/[0.06] p-1">
             {(['how', 'history'] as Tab[]).map((t) => (
-              <button key={t} onClick={() => setTab(t)} className={cx('press h-8 flex-1 rounded-[8px] text-[14px] font-semibold', tab === t ? 'bg-[#636366] text-white' : 'text-mute')}>
+              <button key={t} onClick={() => setTab(t)} className={cx('press h-8 flex-1 rounded-full text-[14px] font-semibold', tab === t ? 'glass-drop text-white' : 'text-mute')}>
                 {t === 'how' ? 'Как делать' : 'Моя история'}
               </button>
             ))}

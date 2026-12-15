@@ -67,3 +67,9 @@ export function kgFieldLabel(ex: Exercise): string {
   if (ex.dumbbellPair) return 'кг 1 гантели'
   return 'кг'
 }
+
+/** Коротко для списков: «3 подхода · 8–12 раз» */
+export function setsShort(it: PlannedItem) {
+  const unit = it.exercise.unit === 'm' ? 'м' : it.exercise.unit === 's' ? 'с' : 'раз'
+  return `${it.sets} ${plural(it.sets, 'подход', 'подхода', 'подходов')} · ${repsRange(it)} ${unit}`
+}

@@ -118,7 +118,6 @@ export function Summary() {
                 )
               })}
             </div>
-            <div className="mt-1.5 px-2 text-[12px] text-mute">В плашке — вес на следующую тренировку и почему.</div>
           </div>
         )}
 

@@ -2,11 +2,11 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useMemo, useState, useSyncExternalStore } from 'react'
 import { getSyncStatus, onSyncStatus } from '../sync'
 import { useNavigate } from 'react-router-dom'
-import { BENCH_GOAL, COOLDOWN, DAYS, MOBILITY, NUTRITION, PHASE_NAME, START_DATE, WARMUP, cycleGoal, weekPhase, type DayId } from '../data/program'
+import { MUSCLE_NAME, BENCH_GOAL, COOLDOWN, DAYS, MOBILITY, NUTRITION, PHASE_NAME, START_DATE, WARMUP, cycleGoal, weekPhase, type DayId } from '../data/program'
 import { db } from '../db'
-import { addDays, dayInfo, daysBetween, getOverrides, humanDate, isoDate, planShift, weekDates, weekdayShort } from '../engine/calendar'
+import { addDays, dayInfo, daysBetween, getOverrides, humanDate, isoDate, parseIso, planShift, weekDates, weekdayShort } from '../engine/calendar'
 import { applyShift, resetShift } from '../actions'
-import { estimateMin, fmtKg, lightReason, planWorkout } from '../engine/coach'
+import { estimateMin, fmtKg, lightReason, planWorkout, tiredMain, tiredMuscles } from '../engine/coach'
 import { useCycleBase, useStates, useWorkouts } from '../ui/hooks'
 import { ExerciseSheet, ExerciseThumb } from '../ui/ExerciseSheet'
 import { setsText, weightText } from '../ui/format'
@@ -16,6 +16,8 @@ import { NutritionSheet } from '../ui/NutritionSheet'
 import { useStart } from '../ui/useStart'
 
 const WEEKDAY_FULL = ['Воскресенье', 'Понедельник', 'Вторник', 'Среда', 'Четверг', 'Пятница', 'Суббота']
+/** «на среду» */
+const WEEKDAY_ACC = ['воскресенье', 'понедельник', 'вторник', 'среду', 'четверг', 'пятницу', 'субботу']
 
 export function Today() {
   const nav = useNavigate()
@@ -31,6 +33,11 @@ export function Today() {
   const [exOpen, setExOpen] = useState<string | null>(null)
   const [foodOpen, setFoodOpen] = useState(false)
   const lastBody = useLiveQuery(() => db.body.orderBy('date').reverse().first())
+  // мышцы, нагруженные вчера: подсветим упражнения на них в сегодняшнем плане
+  const tired = useLiveQuery(async () => {
+    const ws = (await db.workouts.where('date').equals(addDays(today, -1)).toArray()).filter((x) => x.status === 'done')
+    return tiredMuscles((await Promise.all(ws.map((x) => db.sets.where('workoutId').equals(x.id!).toArray()))).flat())
+  }, [today])
 
   const done = useMemo(() => new Set(workouts.filter((w) => w.status === 'done').map((w) => `${w.cycle}-${w.week}-${w.dayId}`)), [workouts])
   const isDone = (iso: string) => {
@@ -56,9 +63,17 @@ export function Today() {
   const isTraining = !sel.slot.startsWith('rest')
   // поменять сегодняшнюю тренировку с завтрашним днём (в пределах недели)
   const tomorrow = addDays(sel.date, 1)
-  const canSwap = !beforeStart && !active && dates.includes(tomorrow) && sel.date >= today && !isDone(sel.date) && !isDone(tomorrow)
+  const canSwap = !beforeStart && !active && dates.includes(tomorrow) && sel.date >= today && !isFuture && !isDone(sel.date) && !isDone(tomorrow)
   const tomorrowSlot = dayInfo(tomorrow).slot
   const swapDays = () => applyShift({ [sel.date]: tomorrowSlot, [tomorrow]: sel.slot })
+  // поменять выбранный будущий день с сегодняшним (в пределах недели)
+  const todaySlot = dayInfo(today).slot
+  const canPull = !beforeStart && !active && isFuture && dates.includes(today) && !isDone(sel.date) && !isDone(today) && sel.slot !== todaySlot
+  const pullToToday = async () => {
+    await applyShift({ [today]: sel.slot, [sel.date]: todaySlot })
+    setSelIso(null)
+  }
+  const selDayName = WEEKDAY_ACC[parseIso(sel.date).getDay()]
 
   const todayDone = isTraining && isDone(sel.date)
   const base = useCycleBase(Math.max(1, sel.cycle))
@@ -180,6 +195,15 @@ export function Today() {
               <div className="mt-4 flex items-center justify-center gap-2 rounded-2xl bg-lime/15 py-4 font-semibold text-lime">
                 <Icon name="check" /> Сделано
               </div>
+            ) : isFuture && canPull ? (
+              <>
+                <Button kind="soft" className="mt-4 w-full" onClick={pullToToday}>
+                  <Icon name="swap" size={18} /> Сделать сегодня
+                </Button>
+                <div className="mt-2 text-center text-[13px] leading-snug text-mute">
+                  {todaySlot.startsWith('rest') ? `Поменяю местами: отдых переедет на ${selDayName}` : `Поменяю местами: «${DAYS[todaySlot as DayId].title}» переедет на ${selDayName}`}
+                </div>
+              </>
             ) : isFuture ? (
               <div className="mt-4 rounded-2xl bg-black/25 py-4 text-center text-[15px] text-mute">Запланировано на {humanDate(sel.date)}</div>
             ) : (
@@ -204,7 +228,11 @@ export function Today() {
                   <ExerciseThumb id={it.exercise.id} />
                   <div className="min-w-0 flex-1">
                     <div className="truncate text-[15px] font-semibold">{it.exercise.short ?? it.exercise.name}</div>
-                    <div className="text-[13px] leading-snug text-mute">{setsText(it)}{it.superset && <span className="text-sky"> · суперсет</span>}</div>
+                    <div className="text-[13px] leading-snug text-mute">
+                      {setsText(it)}
+                      {it.superset && <span className="text-sky"> · суперсет</span>}
+                      {sel.date === today && tired && tiredMain(it.exercise.id, tired) && <span className="text-ember"> · {MUSCLE_NAME[tiredMain(it.exercise.id, tired)!]} — вчера</span>}
+                    </div>
                   </div>
                   <div className="shrink-0 text-right text-[15px] font-bold tabular">{weightText(it)}</div>
                 </button>
@@ -238,6 +266,11 @@ export function Today() {
             </div>
             <div className="mt-1 text-[22px] font-bold">Мобильность и осанка</div>
             <div className="text-[14px] text-mute">15–20 минут дома</div>
+            {canPull && !todaySlot.startsWith('rest') && (
+              <Button kind="soft" className="mt-3 w-full text-[15px]" onClick={pullToToday}>
+                <Icon name="swap" size={17} /> Перенести сюда сегодняшнюю
+              </Button>
+            )}
             <MobilityList />
           </Card>
         )}

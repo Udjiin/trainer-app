@@ -446,3 +446,93 @@ export const NUTRITION_RULES: string[] = [
   'Прибавка меньше 0,2 кг в неделю две недели подряд — добавь 200 ккал (хлеб с сыром или 30 г орехов).',
   'Прибавка больше 0,6 кг в неделю — убери хлеб и мёд.',
 ]
+
+// ---------- мышцы и восстановление ----------
+
+export type Muscle = 'chest' | 'shoulders' | 'rearDelt' | 'back' | 'biceps' | 'triceps' | 'quads' | 'glutes' | 'hams' | 'lowerBack' | 'calves' | 'core'
+
+export const MUSCLE_NAME: Record<Muscle, string> = {
+  chest: 'грудь',
+  shoulders: 'плечи',
+  rearDelt: 'задняя дельта',
+  back: 'спина',
+  biceps: 'бицепс',
+  triceps: 'трицепс',
+  quads: 'квадрицепс',
+  glutes: 'ягодицы',
+  hams: 'бицепс бедра',
+  lowerBack: 'поясница',
+  calves: 'икры',
+  core: 'пресс',
+}
+
+/** Мышцы упражнения: первая — главная, остальные помогают. */
+export const MUSCLES: Record<string, Muscle[]> = {
+  bench: ['chest', 'triceps', 'shoulders'],
+  pauseBench: ['chest', 'triceps', 'shoulders'],
+  closeGrip: ['triceps', 'chest'],
+  smithBench: ['chest', 'triceps'],
+  dbBench: ['chest', 'shoulders'],
+  machineChest: ['chest', 'triceps'],
+  dips: ['chest', 'triceps'],
+  inclineDb: ['chest', 'shoulders'],
+  inclineBarbell: ['chest', 'shoulders'],
+  smithIncline: ['chest', 'shoulders'],
+  seatedDbPress: ['shoulders', 'triceps'],
+  militaryPress: ['shoulders', 'triceps'],
+  machineShoulder: ['shoulders', 'triceps'],
+  lateralRaise: ['shoulders'],
+  cableLateral: ['shoulders'],
+  facePull: ['rearDelt', 'back'],
+  reverseFly: ['rearDelt'],
+  rearDeltDb: ['rearDelt'],
+  pullup: ['back', 'biceps'],
+  neutralPullup: ['back', 'biceps'],
+  latPulldown: ['back', 'biceps'],
+  closeLatPulldown: ['back', 'biceps'],
+  chestRow: ['back', 'rearDelt'],
+  cableRow: ['back', 'biceps'],
+  oneArmRow: ['back', 'biceps'],
+  machineRow: ['back'],
+  triPushdown: ['triceps'],
+  overheadTri: ['triceps'],
+  frenchPress: ['triceps'],
+  barbellCurl: ['biceps'],
+  inclineCurl: ['biceps'],
+  dbCurl: ['biceps'],
+  hammerCurl: ['biceps'],
+  cableCurl: ['biceps'],
+  armsSuperset: ['biceps', 'triceps'],
+  squat: ['quads', 'glutes', 'lowerBack'],
+  smithSquat: ['quads', 'glutes'],
+  hackSquat: ['quads', 'glutes'],
+  gobletSquat: ['quads', 'glutes'],
+  legPress: ['quads', 'glutes'],
+  legExt: ['quads'],
+  bulgarian: ['quads', 'glutes'],
+  dbLunge: ['quads', 'glutes'],
+  stepUp: ['quads', 'glutes'],
+  rdl: ['hams', 'glutes', 'lowerBack'],
+  dbRdl: ['hams', 'glutes', 'lowerBack'],
+  backExt: ['lowerBack', 'glutes', 'hams'],
+  hipThrust: ['glutes', 'hams'],
+  legCurl: ['hams'],
+  seatedLegCurl: ['hams'],
+  calfRaise: ['calves'],
+  seatedCalf: ['calves'],
+  legPressCalf: ['calves'],
+  plank: ['core'],
+  hangingLeg: ['core'],
+  cableCrunch: ['core'],
+  machineCrunch: ['core'],
+  kneeRaise: ['core'],
+}
+
+/** Как упражнение прописано в программе (первое вхождение) — для замены на другую группу мышц. */
+export function prescriptionOf(exerciseId: string): Prescription | undefined {
+  for (const d of Object.values(DAYS)) {
+    const pr = d.items.find((x) => x.exerciseId === exerciseId)
+    if (pr) return pr
+  }
+  return undefined
+}

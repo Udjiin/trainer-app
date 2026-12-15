@@ -165,7 +165,7 @@ export async function finishWorkout(id: number, effort: number, notes: string) {
   const sets = await db.sets.where('workoutId').equals(id).toArray()
   const decisions = decide(w, plan, sets, states)
 
-  const lines = verdict(decisions, sets, plan, effort)
+  const lines = verdict(decisions, sets, plan, effort, await prevSessions(w, sets))
   await db.transaction('rw', db.workouts, db.states, db.events, async () => {
     for (const d of decisions) {
       await db.states.put(d.state)
@@ -189,6 +189,30 @@ export async function finishWorkout(id: number, effort: number, notes: string) {
     // новый цикл жима: рабочий вес ≈78% от нового максимума (5–7 повторов)
     if (bench) await db.states.put({ ...bench, weight: Math.floor((best * 0.78) / 2.5) * 2.5, holdKg: undefined, failStreak: 0 })
   }
+}
+
+/** Подходы прошлой (до этой) тренировки по каждому упражнению этой тренировки. */
+async function prevSessions(w: Workout, sets: SetLog[]): Promise<Record<string, SetLog[]>> {
+  const earlier = new Map((await db.workouts.where('status').equals('done').toArray()).filter((x) => x.startedAt < w.startedAt).map((x) => [x.id!, x.startedAt]))
+  const out: Record<string, SetLog[]> = {}
+  for (const ex of new Set(sets.map((s) => s.exerciseId))) {
+    const rows = (await db.sets.where('exerciseId').equals(ex).toArray()).filter((s) => earlier.has(s.workoutId))
+    if (!rows.length) continue
+    const lastW = rows.reduce((a, b) => (earlier.get(b.workoutId)! > earlier.get(a.workoutId)! ? b : a)).workoutId
+    out[ex] = rows.filter((s) => s.workoutId === lastW)
+  }
+  return out
+}
+
+/** Последние тренировки по упражнению (до limit), от новых к старым; без тренировки exceptWorkoutId. */
+export async function recentSessions(exerciseId: string, exceptWorkoutId: number, limit = 3): Promise<{ workoutId: number; date: string; sets: SetLog[] }[]> {
+  const rows = (await db.sets.where('exerciseId').equals(exerciseId).toArray()).filter((s) => s.workoutId !== exceptWorkoutId)
+  const ids = [...new Set(rows.map((s) => s.workoutId))]
+  const ws = (await db.workouts.bulkGet(ids)).filter((x): x is Workout => !!x && x.status === 'done')
+  return ws
+    .sort((a, b) => b.startedAt - a.startedAt)
+    .slice(0, limit)
+    .map((x) => ({ workoutId: x.id!, date: x.date, sets: rows.filter((s) => s.workoutId === x.id).sort((a, b) => a.setIndex - b.setIndex || a.at - b.at) }))
 }
 
 export async function daysSinceLastWorkout(): Promise<number | null> {

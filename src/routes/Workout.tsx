@@ -1,11 +1,12 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Navigate, useNavigate, useParams } from 'react-router-dom'
-import { cancelWorkout, changeSets, deleteSet, editSet, finishWorkout, logSet, planFor, swapExercise, updateWorkout } from '../actions'
+import { cancelWorkout, changeSets, deleteSet, editSet, finishWorkout, logSet, planFor, recentSessions, swapExercise, updateWorkout } from '../actions'
 import { HOWTO, exImg } from '../data/howto'
-import { ALTS, DAYS, EXERCISES } from '../data/program'
+import { ALTS, DAYS, EXERCISES, MUSCLE_NAME, prescriptionOf, type DayId, type Muscle } from '../data/program'
 import { db } from '../db'
-import { adviseNextSet, e1rm, fmtKg, kgLabel, repTargets, stepFor, subStartKg, type Advice, type PlannedItem } from '../engine/coach'
+import { addDays } from '../engine/calendar'
+import { adviseNextSet, crossSwapOptions, e1rm, fmtKg, kgLabel, muscleText, repPlan, stepFor, subStartKg, tiredMain, tiredMuscles, type Advice, type PlannedItem } from '../engine/coach'
 import type { SetLog } from '../engine/types'
 import { beep, unlockAudio, useNow, useStates, useWakeLock } from '../ui/hooks'
 import { ExercisePhotos, ExerciseSheet } from '../ui/ExerciseSheet'
@@ -78,19 +79,29 @@ export function WorkoutScreen() {
   const totalSets = items.reduce((a, i) => a + (isSkipped(i) ? 0 : i.sets), 0)
   const allDone = items.length > 0 && firstOpen === -1
 
-  // прошлый раз по этому упражнению
+  // последние тренировки по этому упражнению (до трёх) — чтобы один слабый день не задавал планку
   const exId = item?.exercise.id
   const prev = useLiveQuery(async () => {
     if (!exId) return null
+    const sessions = await recentSessions(exId, id, 3)
+    if (!sessions.length) return null
     const rows = (await db.sets.where('exerciseId').equals(exId).toArray()).filter((s) => s.workoutId !== id)
-    if (!rows.length) return null
-    const lastW = rows.reduce((a, b) => (b.at > a.at ? b : a)).workoutId
-    const w = await db.workouts.get(lastW)
     const allBest = Math.max(0, ...rows.filter((s) => s.weight > 0).map((s) => e1rm(s.weight, s.reps)))
-    return { date: w?.date, sets: rows.filter((s) => s.workoutId === lastW).sort((a, b) => a.at - b.at), allBest }
+    return { sessions, allBest }
   }, [exId, id])
-  // цель на каждый подход по прошлому разу (тот же вес → +1 повтор в подходе)
-  const targets = item && prev ? repTargets(item, prev.sets, plan?.light) : null
+  // цель на каждый подход: по лучшей из последних тренировок с этим весом
+  const rp = item && prev ? repPlan(item, prev.sessions.map((x) => x.sets), plan?.light) : null
+  const targets = rp?.targets ?? null
+  // мышцы, нагруженные вчера (не восстановились)
+  const wDate = workout?.date
+  const tired = useLiveQuery(async () => {
+    if (!wDate) return new Set<Muscle>()
+    const y = addDays(wDate, -1)
+    const ws = (await db.workouts.where('date').equals(y).toArray()).filter((x) => x.status === 'done')
+    const ys = (await Promise.all(ws.map((x) => db.sets.where('workoutId').equals(x.id!).toArray()))).flat()
+    return tiredMuscles(ys)
+  }, [wDate]) ?? new Set<Muscle>()
+  const tiredNow = item ? tiredMain(item.exercise.id, tired) : null
 
   // поля ввода
   const [kg, setKg] = useState(0)
@@ -312,21 +323,12 @@ export function WorkoutScreen() {
               </div>
             </div>
             {item.note && <div className="mt-2 text-[14px] text-sky">{item.note}</div>}
-            {prev && prev.sets.length > 0 && (
-              <div className="mt-2 text-[14px] text-mute">
-                Прошлый раз{prev.date ? ` (${prev.date.slice(8, 10)}.${prev.date.slice(5, 7)})` : ''}:{' '}
-                <span className="font-semibold text-ink">
-                  {prev.sets.every((x) => x.weight === prev.sets[0].weight)
-                    ? `${prev.sets[0].weight ? kgLabel(item.exercise, prev.sets[0].weight) : 'свой вес'} × ${prev.sets.map((x) => x.reps).join(', ')}`
-                    : prev.sets.map((x) => `${fmtKg(x.weight)}×${x.reps}`).join(', ')}
-                </span>
-                {targets && (
-                  <div className="mt-0.5">
-                    Сегодня цель: <span className="font-semibold text-lime">{targets.join(', ')}</span>
-                  </div>
-                )}
-              </div>
+            {tiredNow && done.length === 0 && (
+              <button onClick={() => setSwapOpen(true)} className="press mt-2 block text-left text-[14px] text-ember">
+                Вчера уже работали мышцы: {MUSCLE_NAME[tiredNow]}. Если не восстановились — замени на упражнение для другой группы мышц ›
+              </button>
             )}
+            {prev && prev.sessions.length > 0 && <History item={item} sessions={prev.sessions} rp={rp} />}
             {item.kg === null && !item.exercise.bodyweight && done.length === 0 && (
               <div className="mt-2 text-[14px] text-mute">Первый раз: возьми вес, с которым сделаешь все повторы и чувствуешь, что смог бы ещё ~2 раза. Дальше вес подберу сам.</div>
             )}
@@ -547,6 +549,9 @@ export function WorkoutScreen() {
           onClose={() => setSwapOpen(false)}
           item={item}
           dayIds={DAYS[workout.dayId].items.map((p) => p.exerciseId)}
+          dayId={workout.dayId}
+          inWorkout={items.map((it) => it.exercise.id)}
+          tired={tired}
           states={states}
           origKg={basePlan?.items.find((it) => it.slot === item.slot)?.kg ?? null}
           doneCount={done.length}
@@ -570,6 +575,9 @@ function SwapSheet({
   onClose,
   item,
   dayIds,
+  dayId,
+  inWorkout,
+  tired,
   states,
   origKg,
   doneCount,
@@ -579,6 +587,9 @@ function SwapSheet({
   onClose: () => void
   item: PlannedItem
   dayIds: string[]
+  dayId: DayId
+  inWorkout: string[]
+  tired: Set<Muscle>
   states: Record<string, { weight: number | null } | undefined>
   origKg: number | null
   doneCount: number
@@ -594,9 +605,35 @@ function SwapSheet({
     return subStartKg(origId, EXERCISES[id], origKg)
   }
   const rows: { id: string; tag?: string }[] = [{ id: origId, tag: 'по плану' }, ...alts.map(([id]) => ({ id, tag: states[id] ? undefined : 'вес примерный' }))]
+  // другая группа мышц: из программы, мышцы отдохнувшие
+  const cross = crossSwapOptions(origId, dayId, inWorkout.filter((x) => x !== item.exercise.id), tired).filter((x) => !rows.some((r) => r.id === x))
+  if (item.exercise.id !== origId && !rows.some((r) => r.id === item.exercise.id) && !cross.includes(item.exercise.id)) cross.unshift(item.exercise.id)
+  const crossKg = (id: string): number | null => states[id]?.weight ?? prescriptionOf(id)?.startKg ?? EXERCISES[id].defaultKg ?? null
+  const origMuscle = muscleText(origId, true)
+  const row = (id: string, kg: number | null, sub: string | undefined) => {
+    const ex = EXERCISES[id]
+    const on = item.exercise.id === id
+    return (
+      <button
+        key={id}
+        onClick={() => onPick(id === origId ? null : id)}
+        className={cx('press flex w-full items-center gap-3 rounded-2xl p-2 pr-4 text-left', on ? 'bg-lime text-black' : 'bg-card2')}
+      >
+        {HOWTO[id] ? <img src={exImg(id, 1)} alt="" className="h-14 w-14 shrink-0 rounded-xl bg-white object-cover" /> : <span className="h-14 w-14 shrink-0 rounded-xl bg-card" />}
+        <span className="min-w-0 flex-1">
+          <span className="block text-[16px] font-medium leading-tight">{ex.name}</span>
+          <span className={cx('mt-0.5 block text-[13px]', on ? 'text-black/60' : 'text-mute')}>
+            {ex.bodyweight && !kg ? 'свой вес' : kg != null ? kgLabel(ex, kg) : 'вес подберём'}
+            {sub && <> · {sub}</>}
+          </span>
+        </span>
+        {on && <Icon name="check" size={18} />}
+      </button>
+    )
+  }
   return (
     <Sheet open={open} onClose={onClose} title="Замена">
-      <p className="-mt-1 mb-3 text-[14px] leading-snug text-mute">Подходы и повторы — как по плану. У замены свой вес и своя история.</p>
+      <p className="-mt-1 mb-3 text-[14px] leading-snug text-mute">Похожее упражнение на те же мышцы. Подходы и повторы — как по плану, у замены свой вес и своя история.</p>
       {doneCount > 0 && <p className="-mt-1 mb-3 text-[13px] text-ember">Сделанные подходы останутся в истории «{item.exercise.short ?? item.exercise.name}».</p>}
       <div className="space-y-2 pb-4">
         {rows.map(({ id, tag }) => {
@@ -621,8 +658,17 @@ function SwapSheet({
             </button>
           )
         })}
-        {!alts.length && <p className="px-1 text-[14px] text-mute">Для этого упражнения замен нет. Можно пропустить его.</p>}
+        {!alts.length && <p className="px-1 text-[14px] text-mute">Похожих замен нет.</p>}
       </div>
+      {cross.length > 0 && (
+        <div className="pb-4">
+          <div className="mb-1 px-1 eyebrow text-mute">Другая группа мышц</div>
+          <p className="mb-3 px-1 text-[13px] leading-snug text-mute">
+            Если мышцы ({origMuscle}) ещё не восстановились. Подходов столько же, повторы и вес — как у этого упражнения в программе.
+          </p>
+          <div className="space-y-2">{cross.map((id) => row(id, crossKg(id), [muscleText(id), states[id] ? '' : 'вес примерный'].filter(Boolean).join(' · ')))}</div>
+        </div>
+      )}
     </Sheet>
   )
 }
@@ -685,5 +731,34 @@ function EditSetSheet({ set, item, onClose }: { set: SetLog | null; item?: Plann
         </div>
       )}
     </Sheet>
+  )
+}
+
+/** Последние тренировки по упражнению: прошлый раз и пара до него, ориентир для цели. */
+function History({ item, sessions, rp }: { item: PlannedItem; sessions: { date: string; sets: SetLog[] }[]; rp: ReturnType<typeof repPlan> }) {
+  const line = (xs: SetLog[]) =>
+    xs.every((x) => x.weight === xs[0].weight)
+      ? `${xs[0].weight ? kgLabel(item.exercise, xs[0].weight) : 'свой вес'} × ${xs.map((x) => x.reps).join(', ')}`
+      : xs.map((x) => `${fmtKg(x.weight)}×${x.reps}`).join(', ')
+  const dd = (iso: string) => `${iso.slice(8, 10)}.${iso.slice(5, 7)}`
+  return (
+    <div className="mt-2 rounded-2xl bg-card px-3.5 py-2.5 text-[14px]">
+      <div className="mb-1 eyebrow text-mute">{sessions.length > 1 ? 'Последние разы' : 'Прошлый раз'}</div>
+      <div className="space-y-0.5">
+        {sessions.map((x, i) => (
+          <div key={x.date + i} className="flex items-baseline gap-2.5 tabular">
+            <span className="w-11 shrink-0 text-[13px] text-mute">{dd(x.date)}</span>
+            <span className={cx('min-w-0 flex-1 truncate', i === 0 ? 'font-semibold text-ink' : 'text-mute')}>{line(x.sets)}</span>
+            {rp && rp.refIdx === i && sessions.length > 1 && <span className="shrink-0 text-[12px] text-lime">ориентир</span>}
+          </div>
+        ))}
+      </div>
+      {rp && (
+        <div className="mt-1.5 border-t border-line/60 pt-1.5 text-mute">
+          {rp.dip && <div className="text-[13px]">Прошлый раз слабее обычного — цель по лучшему из последних.</div>}
+          Сегодня цель: <span className="font-semibold text-lime">{rp.targets.join(', ')}</span>
+        </div>
+      )}
+    </div>
   )
 }

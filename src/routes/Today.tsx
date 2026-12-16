@@ -2,15 +2,15 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useMemo, useState, useSyncExternalStore } from 'react'
 import { getSyncStatus, onSyncStatus } from '../sync'
 import { useNavigate } from 'react-router-dom'
-import { MUSCLE_NAME, BENCH_GOAL, COOLDOWN, DAYS, MOBILITY, NUTRITION, PHASE_NAME, START_DATE, WARMUP, cycleGoal, weekPhase, type DayId } from '../data/program'
+import { BENCH_GOAL, COOLDOWN, DAYS, MOBILITY, NUTRITION, PHASE_NAME, START_DATE, WARMUP, cycleGoal, weekPhase, type DayId } from '../data/program'
 import { db } from '../db'
 import { addDays, dayInfo, daysBetween, getOverrides, humanDate, isoDate, parseIso, planShift, weekDates, weekdayShort } from '../engine/calendar'
 import { applyShift, resetShift } from '../actions'
-import { estimateMin, fmtKg, lightReason, planWorkout, tiredMain, tiredMuscles } from '../engine/coach'
+import { estimateMin, fmtKg, lightReason, planWorkout } from '../engine/coach'
 import { useCycleBase, useStates, useWorkouts } from '../ui/hooks'
 import { ExerciseSheet, ExerciseThumb } from '../ui/ExerciseSheet'
 import { HOWTO, exImg } from '../data/howto'
-import { setsShort, weightText } from '../ui/format'
+import { plural, setsShort, weightText } from '../ui/format'
 import { Button, Card, Icon, Pill, TrainerSays, cx } from '../ui/kit'
 import { BodySheet } from '../ui/BodySheet'
 import { NutritionSheet } from '../ui/NutritionSheet'
@@ -34,12 +34,6 @@ export function Today() {
   const [exOpen, setExOpen] = useState<string | null>(null)
   const [foodOpen, setFoodOpen] = useState(false)
   const lastBody = useLiveQuery(() => db.body.orderBy('date').reverse().first())
-  // мышцы, нагруженные вчера: подсветим упражнения на них в сегодняшнем плане
-  const tired = useLiveQuery(async () => {
-    const ws = (await db.workouts.where('date').equals(addDays(today, -1)).toArray()).filter((x) => x.status === 'done')
-    return tiredMuscles((await Promise.all(ws.map((x) => db.sets.where('workoutId').equals(x.id!).toArray()))).flat())
-  }, [today])
-
   const done = useMemo(() => new Set(workouts.filter((w) => w.status === 'done').map((w) => `${w.cycle}-${w.week}-${w.dayId}`)), [workouts])
   const isDone = (iso: string) => {
     const d = dayInfo(iso)
@@ -97,7 +91,7 @@ export function Today() {
       : !target.slot.startsWith('rest') && isDone(target.date)
         ? ['Сегодня отработал. Теперь белок и сон.']
         : !target.slot.startsWith('rest')
-          ? [lightWhy ?? (comeback ? `Перерыв ${comeback} дн. Сегодня веса чуть ниже, чтобы втянуться.` : null), newCycle ? `Цикл ${target.cycle}. База жима ${fmtKg(base)} кг, цель цикла ${fmtKg(cycleGoal(base))}. Веса пересчитаны.` : `${DAYS[target.slot as DayId].title}. ${target.isDeload ? 'Разгрузка — вдвое меньше подходов, вес тот же.' : 'Без отговорок.'}`, sel.date === target.date ? plan?.laggard : null, missed.length ? `Пропущено на этой неделе: ${missed.length}. Компенсируем.` : 'Неделя идёт по плану.'].filter((x): x is string => !!x)
+          ? [lightWhy ?? (comeback ? `Перерыв ${comeback} дн. Сегодня веса чуть ниже, чтобы втянуться.` : null), newCycle ? `Цикл ${target.cycle}. База жима ${fmtKg(base)} кг, цель цикла ${fmtKg(cycleGoal(base))}. Веса пересчитаны.` : target.isDeload ? 'Разгрузка — вдвое меньше подходов, вес тот же.' : null, sel.date === target.date ? plan?.laggard : null, missed.length ? `Пропущено на этой неделе: ${missed.length}. Компенсируем.` : null].filter((x): x is string => !!x)
           : [target.slot === 'restPadel' ? 'Отдых или падел. Мобильность 15 минут — обязательно.' : 'День восстановления. 15 минут мобильности, белок 150+ г.']
 
   return (
@@ -145,7 +139,7 @@ export function Today() {
           })}
         </div>
 
-        <TrainerSays lines={trainerLines} />
+        {trainerLines.length > 0 && <TrainerSays lines={trainerLines} />}
 
         {active && (
           <Card className="glow border border-lime/30" onClick={() => nav(`/workout/${active.id}`)}>
@@ -172,11 +166,11 @@ export function Today() {
             </div>
             <div className="relative px-5 pb-5">
             <div className="eyebrow text-lime">
-              {beforeStart ? `Вс, ${humanDate(START_DATE)}` : !isSelToday ? `${WEEKDAY_FULL[new Date(sel.date + 'T12:00').getDay()]}, ${humanDate(sel.date)}${plan.light ? ' · разгрузка' : ''}` : plan.light ? 'Лёгкая тренировка' : 'Тренировка дня'}
+              {beforeStart ? `Вс, ${humanDate(START_DATE)}` : !isSelToday ? `${WEEKDAY_FULL[new Date(sel.date + 'T12:00').getDay()]}, ${humanDate(sel.date)}${plan.light ? ' · разгрузка' : ''}` : plan.light ? 'Лёгкая тренировка' : ''}
             </div>
             <div className="mt-1 text-[30px] font-bold leading-[1.05]">{plan.title}</div>
             <div className="mt-1.5 text-[15px] text-mute">
-              {plan.subtitle} · <span className="whitespace-nowrap">{plan.short ? `≈ ${estimateMin(plan.items)} мин` : '60–75 мин'}</span>
+              {plan.items.length} {plural(plan.items.length, 'упражнение', 'упражнения', 'упражнений')} · <span className="whitespace-nowrap">{plan.short ? `≈ ${estimateMin(plan.items)} мин` : '60–75 мин'}</span>
             </div>
 
             {canShort && !isFuture && (
@@ -229,7 +223,6 @@ export function Today() {
                     <div className="text-[13px] leading-snug text-mute">
                       {setsShort(it)}
                       {it.superset && <span className="text-sky"> · суперсет</span>}
-                      {sel.date === today && tired && tiredMain(it.exercise.id, tired) && <span className="text-ember"> · {MUSCLE_NAME[tiredMain(it.exercise.id, tired)!]} вчера</span>}
                     </div>
                   </div>
                   <div className="shrink-0 text-right text-[15px] font-bold tabular">{weightText(it)}</div>

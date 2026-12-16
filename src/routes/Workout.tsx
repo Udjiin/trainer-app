@@ -3,14 +3,14 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Navigate, useNavigate, useParams } from 'react-router-dom'
 import { cancelWorkout, changeSets, deleteSet, editSet, finishWorkout, logSet, planFor, recentSessions, swapExercise, updateWorkout } from '../actions'
 import { HOWTO, exImg } from '../data/howto'
-import { ALTS, DAYS, EXERCISES, MUSCLE_NAME, prescriptionOf, type DayId, type Muscle } from '../data/program'
+import { ALTS, DAYS, EXERCISES, prescriptionOf, type DayId, type Muscle } from '../data/program'
 import { db } from '../db'
 import { addDays } from '../engine/calendar'
 import { adviseNextSet, crossSwapOptions, e1rm, fmtKg, kgLabel, muscleText, repPlan, stepFor, subStartKg, tiredMain, tiredMuscles, type Advice, type PlannedItem } from '../engine/coach'
 import type { SetLog } from '../engine/types'
 import { beep, unlockAudio, useNow, useStates, useWakeLock } from '../ui/hooks'
 import { ExercisePhotos, ExerciseSheet } from '../ui/ExerciseSheet'
-import { kgFieldLabel, repsRange, restText, rirText, weightHint, weightText } from '../ui/format'
+import { kgFieldLabel, repsRange, rirText, weightHint, weightText } from '../ui/format'
 import { Button, Chips, Icon, Ring, Sheet, Stepper, TrainerSays, cx } from '../ui/kit'
 
 type Feel = 'easy' | 'ok' | 'hard'
@@ -256,7 +256,7 @@ export function WorkoutScreen() {
   const go = (d: number) => setIdx(Math.max(0, Math.min(items.length - 1, cur + d)))
   const actions = item
     ? [
-        { label: 'Замена', icon: 'swap', on: () => setSwapOpen(true), off: false },
+        { label: 'Замена', icon: 'swap', on: () => setSwapOpen(true), off: false, dot: !!tiredNow && done.length === 0 },
         { label: 'Подход', icon: 'minus', on: () => changeSets(workout, item.slot, -1), off: item.sets <= Math.max(1, done.length) },
         {
           label: 'Подход',
@@ -327,10 +327,7 @@ export function WorkoutScreen() {
           <div className="rise absolute inset-x-0 bottom-0 px-5 pb-3" key={item.exercise.id}>
             <div className="flex items-end justify-between gap-3">
               <div className="min-w-0">
-                <div className="eyebrow text-lime">
-                  {plan.light ? 'Лёгкая · ' : ''}
-                  {muscleText(item.exercise.id) || 'упражнение'}
-                </div>
+                {plan.light && <div className="eyebrow text-lime">Лёгкая</div>}
                 <h1 className="mt-1 text-[26px] font-bold leading-[1.08]">{swapName ?? item.exercise.name}</h1>
                 {(swapName || item.swappedFrom) && <div className="mt-0.5 text-[13px] text-ink/60">замена: {(item.swappedFrom ?? item.exercise).name}</div>}
               </div>
@@ -346,7 +343,6 @@ export function WorkoutScreen() {
                 {item.sets} × {repsRange(item)}
                 {item.exercise.unit === 's' ? ' с' : item.exercise.unit === 'm' ? ' м' : ''}
               </span>
-              <span>отдых {restText(item.restSec)}</span>
             </div>
           </div>
         )}
@@ -355,11 +351,6 @@ export function WorkoutScreen() {
       {item && (
         <div className="space-y-3 px-3 pt-1" key={item.exercise.id}>
           {item.note && <div className="px-2 text-[14px] leading-snug text-sky">{item.note}</div>}
-          {tiredNow && done.length === 0 && (
-            <button onClick={() => setSwapOpen(true)} className="press block px-2 text-left text-[14px] leading-snug text-ember">
-              Вчера: {MUSCLE_NAME[tiredNow]}. Заменить на другие мышцы ›
-            </button>
-          )}
           {item.kg === null && !item.exercise.bodyweight && done.length === 0 && (
             <div className="px-2 text-[14px] text-mute">Первый раз: возьми вес, с которым сделаешь все повторы и чувствуешь, что смог бы ещё ~2 раза. Дальше вес подберу сам.</div>
           )}
@@ -418,7 +409,6 @@ export function WorkoutScreen() {
                     <Button className="glow mt-3 w-full text-[17px]" onClick={recordSet} disabled={reps <= 0}>
                       Готово
                     </Button>
-                    {rirText(item.rir) && <div className="mt-2 text-center text-[13px] text-mute">{rirText(item.rir)}</div>}
                   </div>
                 )
               }
@@ -477,7 +467,10 @@ export function WorkoutScreen() {
           <div className="glass mx-auto flex h-[62px] max-w-md items-center justify-around rounded-full px-2">
             {actions.map((b, i) => (
               <button key={i} onClick={b.on} disabled={b.off} className="press flex h-[50px] flex-1 flex-col items-center justify-center gap-0.5 rounded-full text-[11px] font-semibold text-ink/75 disabled:opacity-30">
-                <Icon name={b.icon} size={20} />
+                <span className="relative">
+                  <Icon name={b.icon} size={20} />
+                  {'dot' in b && b.dot && <span className="absolute -right-1 -top-0.5 h-2 w-2 rounded-full bg-ember" />}
+                </span>
                 {b.label}
               </button>
             ))}
@@ -609,7 +602,7 @@ export function WorkoutScreen() {
 
       <EditSetSheet set={editing} item={items.find((it) => it.exercise.id === editing?.exerciseId)} onClose={() => setEditing(null)} />
 
-      {item && <ExerciseSheet id={howOpen ? item.exercise.id : null} swapName={swapName} onClose={() => setHowOpen(false)} />}
+      {item && <ExerciseSheet id={howOpen ? item.exercise.id : null} swapName={swapName} tip={rirText(item.rir)} onClose={() => setHowOpen(false)} />}
     </div>
   )
 }
@@ -788,27 +781,16 @@ function History({ item, sessions, rp }: { item: PlannedItem; sessions: { date: 
   }
   const dd = (iso: string) => `${iso.slice(8, 10)}.${iso.slice(5, 7)}`
   return (
-    <div className="px-1 pt-1">
-      <div className="flex gap-1.5">
-        {sessions.map((x, i) => {
-          const ref = rp && rp.refIdx === i && sessions.length > 1
-          return (
-            <div key={x.date + i} className={cx('min-w-0 flex-1 rounded-2xl px-3 py-2', ref ? 'bg-lime/[0.12]' : 'bg-white/[0.05]')}>
-              <div className={cx('truncate text-[12px]', ref ? 'text-lime' : 'text-mute')}>
-                {dd(x.date)}
-                {i === 0 ? ' · прошлый' : ref ? ' · ориентир' : ''}
-              </div>
-              <div className="truncate text-[15px] font-semibold tabular">{reps(x.sets)}</div>
-            </div>
-          )
-        })}
-      </div>
-      {rp && (
-        <div className="mt-2 flex items-baseline justify-between gap-3 px-2 text-[14px] text-mute">
-          <span>Цель сегодня</span>
-          <b className="shrink-0 font-semibold text-ink tabular">{rp.targets.join(' · ')}</b>
-        </div>
-      )}
+    <div className="flex items-baseline gap-3 overflow-x-auto px-3 pt-2 text-[14px] tabular no-scrollbar">
+      <span className="shrink-0 text-mute">Прошлые разы</span>
+      {sessions.map((x, i) => {
+        const ref = rp && rp.refIdx === i && sessions.length > 1
+        return (
+          <span key={x.date + i} className={cx('shrink-0', i === 0 || ref ? 'font-semibold text-ink' : 'text-mute')} title={dd(x.date)}>
+            {reps(x.sets)}
+          </span>
+        )
+      })}
     </div>
   )
 }

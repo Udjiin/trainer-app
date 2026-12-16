@@ -35,7 +35,7 @@ export function ExerciseThumb({ id, size = 44 }: { id: string; size?: number }) 
 
 type Tab = 'how' | 'history'
 
-export function ExerciseSheet({ id, onClose, swapName }: { id: string | null; onClose: () => void; swapName?: string }) {
+export function ExerciseSheet({ id, onClose, swapName, tip }: { id: string | null; onClose: () => void; swapName?: string; tip?: string | null }) {
   const [tab, setTab] = useState<Tab>('how')
   useEffect(() => {
     setTab('how')
@@ -67,6 +67,12 @@ export function ExerciseSheet({ id, onClose, swapName }: { id: string | null; on
                 <Icon name="dumbbell" size={18} className="mt-0.5 shrink-0" />
                 {h.where}
               </div>
+              {tip && (
+                <div className="flex gap-2.5 text-[14px] text-mute">
+                  <Icon name="check" size={18} className="mt-0.5 shrink-0" />
+                  {tip}
+                </div>
+              )}
               <ol className="space-y-2.5">
                 {h.steps.map((s, i) => (
                   <li key={s} className="flex gap-3 text-[15px] leading-snug">

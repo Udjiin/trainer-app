@@ -103,7 +103,7 @@ export function Today() {
           {WEEKDAY_FULL[new Date().getDay()]}, {humanDate(today)}
         </div>
         {sync.state === 'error' && (
-          <button onClick={() => nav('/more')} className="press mt-0.5 flex items-center gap-1.5 text-[14px] text-rose">
+          <button onClick={() => nav('/more', { state: { panel: 'data' } })} className="press mt-0.5 flex items-center gap-1.5 text-[14px] text-rose">
             <span className="h-1.5 w-1.5 rounded-full bg-rose" /> Облако не синхронизируется ›
           </button>
         )}
@@ -215,10 +215,12 @@ export function Today() {
                 >
                   <ExerciseThumb id={it.exercise.id} />
                   <div className="min-w-0 flex-1">
-                    <div className="truncate text-[15px] font-semibold">{it.exercise.short ?? it.exercise.name}</div>
+                    <div className="flex items-baseline gap-2">
+                      <span className="truncate text-[15px] font-semibold">{it.exercise.short ?? it.exercise.name}</span>
+                      {it.superset && <span className="shrink-0 text-[13px] text-mute">суперсет</span>}
+                    </div>
                     <div className="text-[14px] leading-snug text-mute">
                       {setsShort(it)}
-                      {it.superset && <span className="text-mute"> · суперсет</span>}
                     </div>
                   </div>
                   <div className="shrink-0 text-right text-[15px] font-bold tabular">{weightText(it)}</div>

@@ -1,4 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks'
+import { useLocation } from 'react-router-dom'
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { hardRefresh } from '../pwa'
 import { getSyncKey, getSyncStatus, onSyncStatus, restoreSyncBackup, setSyncKey, syncBackupAt, syncNow } from '../sync'
@@ -11,7 +12,7 @@ import { Button, Card, Chips, Header, Icon, Sheet, cx } from '../ui/kit'
 import { getDbStep, setDbStep } from '../settings'
 import { playRestOver } from '../ui/sound'
 
-type Panel = null | 'technique' | 'nutrition' | 'mobility' | 'rules' | 'calendar' | 'install'
+type Panel = null | 'technique' | 'nutrition' | 'mobility' | 'rules' | 'calendar' | 'install' | 'data'
 
 async function shareOrDownload(name: string, text: string, mime: string) {
   const file = new File([text], name, { type: mime })
@@ -82,7 +83,9 @@ function Row({ icon, title, sub, onClick, tone = 'text-ink' }: { icon: string; t
 }
 
 export function More() {
-  const [panel, setPanel] = useState<Panel>(null)
+  const openPanel = (useLocation().state as { panel?: Panel } | null)?.panel ?? null
+  const [panel, setPanel] = useState<Panel>(openPanel)
+  const sync = useSyncExternalStore(onSyncStatus, getSyncStatus)
   const [msg, setMsg] = useState<string | null>(null)
   const [persisted, setPersisted] = useState<boolean | null>(null)
   const [time, setTime] = useState(() => localStorage.getItem('ics-time') ?? '18:00')
@@ -97,6 +100,10 @@ export function More() {
   }, [])
 
   const backupAge = lastBackup ? Math.floor((Date.now() - new Date(lastBackup).getTime()) / 86_400_000) : null
+
+  // коротко о главном: если облако сломалось, это видно, не открывая раздел
+  const syncBad = sync.state === 'error'
+  const dataSub = syncBad ? 'Облако не синхронизируется' : sync.state === 'off' ? 'Облако выключено, копия в файл' : 'Облако включено, копия в файл'
 
   const doExport = async () => {
     const data = await exportAll()
@@ -118,7 +125,7 @@ export function More() {
 
   return (
     <div className="rise">
-      <Header sub="Данные и справка" title="Ещё" />
+      <Header sub="Справка и настройки" title="Ещё" />
       <div className="space-y-4 px-5">
         {!standalone && (
           <Card onClick={() => setPanel('install')} className="press bg-card">
@@ -145,7 +152,18 @@ export function More() {
         <DbStepCard />
         <RestSoundCard />
 
-        <div className="!mb-2 px-1 pt-3 eyebrow text-mute">Данные</div>
+        <Card className="!mt-6 !p-0 overflow-hidden">
+          <Row icon="upload" title="Данные" sub={<span className={cx(syncBad && 'text-rose')}>{dataSub}</span>} onClick={() => setPanel('data')} />
+        </Card>
+
+        <button onClick={() => void hardRefresh()} className="press h-11 w-full text-center text-[15px] font-medium text-ink/70">
+          Обновить приложение до последней версии
+        </button>
+        <div className="pb-2 text-center text-[13px] text-mute">Trainer · сборка {__BUILD__}</div>
+      </div>
+
+      <Sheet open={panel === 'data'} onClose={() => (setPanel(null), setConfirmWipe(false), setMsg(null))} title="Данные">
+        <div className="space-y-3 [&>div]:bg-white/[0.05] [&_input]:bg-black/30">
         <SyncCard />
 
         <Card className="!p-0 overflow-hidden">
@@ -161,11 +179,11 @@ export function More() {
               {persisted === true && ' Хранилище закреплено.'}
             </div>
             <div className="mt-3 grid grid-cols-2 gap-2">
-              <Button kind="soft" onClick={doExport}>
-                <Icon name="upload" size={18} /> Сохранить
+              <Button kind="soft" className="!px-2" onClick={doExport}>
+                <Icon name="upload" size={18} className="shrink-0" /> Сохранить
               </Button>
-              <Button kind="soft" onClick={() => fileRef.current?.click()}>
-                <Icon name="download" size={18} /> Восстановить
+              <Button kind="soft" className="!px-2" onClick={() => fileRef.current?.click()}>
+                <Icon name="download" size={18} className="shrink-0" /> Восстановить
               </Button>
             </div>
             <input
@@ -182,11 +200,6 @@ export function More() {
             {msg && <div className="mt-3 rounded-xl bg-card2 px-3 py-2 text-[15px]">{msg}</div>}
           </div>
         </Card>
-
-
-        <button onClick={() => void hardRefresh()} className="press h-11 w-full text-center text-[15px] font-medium text-ink/70">
-          Обновить приложение до последней версии
-        </button>
         <Card className="!bg-transparent">
           {!confirmWipe ? (
             <button onClick={() => setConfirmWipe(true)} className="press h-11 w-full text-center text-[15px] font-semibold text-rose">
@@ -213,8 +226,8 @@ export function More() {
             </div>
           )}
         </Card>
-        <div className="pb-2 text-center text-[13px] text-mute">Trainer · версия 4 · сборка {__BUILD__}</div>
-      </div>
+        </div>
+      </Sheet>
 
       <Sheet open={panel === 'install'} onClose={() => setPanel(null)} title="Установка на iPhone">
         <ol className="space-y-3 text-[15px]">
@@ -352,7 +365,7 @@ function SyncCard() {
   const backupAt = st.state === 'busy' ? null : syncBackupAt()
   const tone = st.state === 'ok' ? 'text-accent' : st.state === 'error' ? 'text-rose' : 'text-mute'
   const label =
-    st.state === 'off' ? 'выключена' : st.state === 'busy' ? 'синхронизирую…' : st.state === 'error' ? 'ошибка' : st.state === 'ok' ? ago(st.at) : 'ожидает'
+    st.state === 'off' ? 'выключено' : st.state === 'busy' ? 'синхронизирую…' : st.state === 'error' ? 'ошибка' : st.state === 'ok' ? ago(st.at) : 'ожидает'
   return (
     <Card>
       <div className="flex items-center justify-between">

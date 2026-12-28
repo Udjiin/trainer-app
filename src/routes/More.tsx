@@ -9,6 +9,7 @@ import { db, exportAll, importAll, wipeAll } from '../db'
 import { addDays, humanDate, isoDate, weekDates } from '../engine/calendar'
 import { Button, Card, Chips, Header, Icon, Sheet, cx } from '../ui/kit'
 import { getDbStep, setDbStep } from '../settings'
+import { playRestOver } from '../ui/sound'
 
 type Panel = null | 'technique' | 'nutrition' | 'mobility' | 'rules' | 'calendar' | 'install'
 
@@ -142,6 +143,7 @@ export function More() {
 
         <div className="-mb-1 px-1 pt-2 eyebrow text-mute">Зал</div>
         <DbStepCard />
+        <RestSoundCard />
 
         <div className="-mb-1 px-1 pt-2 eyebrow text-mute">Данные</div>
         <SyncCard />
@@ -325,6 +327,20 @@ function DbStepCard() {
           render={(v) => `через ${String(v).replace('.', ',')} кг`}
         />
       </div>
+    </Card>
+  )
+}
+
+function RestSoundCard() {
+  return (
+    <Card className="flex items-center gap-3">
+      <div className="min-w-0 flex-1">
+        <div className="text-[16px] font-semibold">Сигнал конца отдыха</div>
+        <div className="mt-0.5 text-[13px] text-mute">Поверх музыки. Беззвучный режим должен быть выключен.</div>
+      </div>
+      <Button kind="soft" className="shrink-0" onClick={() => void playRestOver()}>
+        Послушать
+      </Button>
     </Card>
   )
 }

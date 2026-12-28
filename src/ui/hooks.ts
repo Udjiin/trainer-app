@@ -52,39 +52,6 @@ export function useWakeLock(active: boolean) {
   }, [active])
 }
 
-let audio: AudioContext | null = null
-export function unlockAudio() {
-  try {
-    audio ??= new AudioContext()
-    if (audio.state === 'suspended') audio.resume()
-  } catch {
-    /* ignore */
-  }
-}
-
-export function beep(times = 3) {
-  try {
-    audio ??= new AudioContext()
-    const ctx = audio
-    for (let i = 0; i < times; i++) {
-      const o = ctx.createOscillator()
-      const g = ctx.createGain()
-      o.type = 'sine'
-      o.frequency.value = i === times - 1 ? 1320 : 880
-      const t = ctx.currentTime + i * 0.25
-      g.gain.setValueAtTime(0.0001, t)
-      g.gain.exponentialRampToValueAtTime(0.4, t + 0.02)
-      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.18)
-      o.connect(g).connect(ctx.destination)
-      o.start(t)
-      o.stop(t + 0.2)
-    }
-  } catch {
-    /* ignore */
-  }
-  navigator.vibrate?.([200, 100, 200])
-}
-
 /** База 1ПМ жима для цикла (для предпросмотра плана). */
 export function useCycleBase(cycle: number): number {
   const saved = useLiveQuery(() => db.meta.get(`cycleBase-${cycle}`), [cycle])?.value as number | undefined

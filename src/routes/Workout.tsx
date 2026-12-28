@@ -8,10 +8,11 @@ import { db } from '../db'
 import { addDays } from '../engine/calendar'
 import { adviseNextSet, crossSwapOptions, e1rm, fmtKg, kgLabel, muscleText, repPlan, stepFor, subStartKg, tiredMain, tiredMuscles, type Advice, type PlannedItem } from '../engine/coach'
 import type { SetLog } from '../engine/types'
-import { beep, unlockAudio, useNow, useStates, useWakeLock } from '../ui/hooks'
+import { useNow, useStates, useWakeLock } from '../ui/hooks'
 import { ExercisePhotos, ExerciseSheet } from '../ui/ExerciseSheet'
 import { kgFieldLabel, repsRange, rirText, weightHint, weightText } from '../ui/format'
 import { Button, Chips, Icon, Ring, Sheet, Stepper, TrainerSays, cx } from '../ui/kit'
+import { playRestOver, unlockAudio, useAudioReady } from '../ui/sound'
 
 type Feel = 'easy' | 'ok' | 'hard'
 const FEEL_LABEL: Record<Feel, string> = { easy: 'Легко', ok: 'Нормально', hard: 'На пределе' }
@@ -36,6 +37,7 @@ export function WorkoutScreen() {
   const basePlan = useMemo(() => (workout ? planFor({ ...workout, swaps: {} }, states) : null), [workout, states])
   const now = useNow(500)
   useWakeLock(true)
+  useAudioReady()
 
   const [idx, setIdx] = useState<number | null>(null)
   const [advice, setAdvice] = useState<Record<string, Advice>>({})
@@ -126,7 +128,7 @@ export function WorkoutScreen() {
   useEffect(() => {
     if (restEnd && restLeft <= 0 && !beeped.current) {
       beeped.current = true
-      beep()
+      void playRestOver()
       setTimeout(() => {
         setRestEnd(null)
         localStorage.removeItem(`rest-${id}`)

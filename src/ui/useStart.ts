@@ -1,7 +1,7 @@
 import { useNavigate } from 'react-router-dom'
 import { startWorkout } from '../actions'
 import type { DayId } from '../data/program'
-import { unlockAudio } from './hooks'
+import { unlockAudio } from './sound'
 
 /** Старт в одно касание: без анкет. */
 export function useStart() {

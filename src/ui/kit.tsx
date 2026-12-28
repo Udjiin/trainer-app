@@ -1,6 +1,7 @@
 import { createPortal } from 'react-dom'
 import { useEffect, useRef, useState, type ReactNode, type TouchEvent } from 'react'
 import { fmtKg } from '../engine/coach'
+import { useBarsHidden } from './hooks'
 
 export function cx(...c: (string | false | null | undefined)[]) {
   return c.filter(Boolean).join(' ')
@@ -49,8 +50,9 @@ export function Button({
 }
 
 export function Header({ title, sub, right, back }: { title: string; sub?: string; right?: ReactNode; back?: () => void }) {
+  const hidden = useBarsHidden()
   return (
-    <div className="safe-top sticky top-0 z-20 bg-bg/80 px-5 pb-3 backdrop-blur-2xl">
+    <div className={cx('safe-top sticky top-0 z-20 bg-bg/80 px-5 pb-3 backdrop-blur-2xl transition-transform duration-300 ease-out', hidden && 'pointer-events-none -translate-y-full')}>
       <div className="flex items-end justify-between gap-3 pt-2">
         <div className="min-w-0">
           {back && (
@@ -75,6 +77,7 @@ export function Stepper({
   label,
   unit,
   big,
+  info,
 }: {
   value: number
   onChange: (v: number) => void
@@ -83,6 +86,8 @@ export function Stepper({
   label: string
   unit?: string
   big?: boolean
+  /** иконка «i» у подписи: касание показывает или прячет пояснение */
+  info?: { open: boolean; toggle: () => void }
 }) {
   // пока поле в фокусе — показываем то, что набрано (чтобы можно было ввести «62,5»)
   const [draft, setDraft] = useState<string | null>(null)
@@ -90,7 +95,14 @@ export function Stepper({
   const inc = () => onChange(Math.round((value + step) * 100) / 100)
   return (
     <div className="min-w-0 flex-1 rounded-[20px] bg-white/[0.06] p-2">
-      <div className="text-center eyebrow text-mute">{label}</div>
+      {info ? (
+        <button onClick={info.toggle} aria-expanded={info.open} aria-label={`${label}: пояснение`} className="eyebrow relative flex w-full items-center justify-center gap-1 text-mute after:absolute after:-inset-x-2 after:-top-4 after:h-[38px] after:content-['']">
+          {label}
+          <Icon name="info" size={15} className={cx('shrink-0', info.open && 'text-ink')} />
+        </button>
+      ) : (
+        <div className="text-center eyebrow text-mute">{label}</div>
+      )}
       <div className="mt-1 flex items-center justify-between">
         <button onClick={dec} className="press flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/[0.08] text-[22px] font-light text-ink" aria-label="меньше">
           −

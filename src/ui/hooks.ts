@@ -64,3 +64,34 @@ export function useCycleBase(cycle: number): number {
 export function benchMax(states: Record<string, ExerciseState | undefined>): number {
   return Math.max(START_E1RM, states.bench?.bestE1rm ?? 0)
 }
+
+/**
+ * Прячет панели, как Instagram: листаешь вниз — уехали, чуть вверх — вернулись.
+ * У самого верха и у самого низа страницы панели всегда на месте.
+ */
+export function useBarsHidden(resetKey?: string): boolean {
+  const [state, setState] = useState({ key: resetKey, hidden: false })
+  useEffect(() => {
+    let last = window.scrollY
+    let turn = last // где палец сменил направление
+    let down = false
+    const onScroll = () => {
+      const max = document.documentElement.scrollHeight - window.innerHeight
+      // за краями страницы iOS «пружинит» — эти значения не считаем движением
+      const y = Math.min(Math.max(window.scrollY, 0), Math.max(max, 0))
+      if (y === last) return
+      if (y > last !== down) {
+        down = y > last
+        turn = last
+      }
+      last = y
+      if (y < 48 || y > max - 24) set(false)
+      else if (Math.abs(y - turn) > 12) set(down)
+    }
+    const set = (hidden: boolean) => setState((s) => (s.hidden === hidden && s.key === resetKey ? s : { key: resetKey, hidden }))
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => window.removeEventListener('scroll', onScroll)
+  }, [resetKey])
+  // на новой вкладке панели сразу видны
+  return state.key === resetKey && state.hidden
+}

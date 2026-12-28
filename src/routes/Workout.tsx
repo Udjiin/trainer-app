@@ -56,6 +56,8 @@ export function WorkoutScreen() {
   const [swapOpen, setSwapOpen] = useState(false)
   const [howOpen, setHowOpen] = useState<false | 'how' | 'history'>(false)
   const [listOpen, setListOpen] = useState(false)
+  // раскладка блинов под «i»: раскрыл — остаётся открытой до конца тренировки
+  const [barInfo, setBarInfo] = useState(false)
   const [painOpen, setPainOpen] = useState(false)
   const swipeX = useRef<number | null>(null)
   const [editing, setEditing] = useState<SetLog | null>(null)
@@ -409,10 +411,10 @@ export function WorkoutScreen() {
                       </span>
                       <span className="text-[15px] text-mute">цель {repsGoal}{unitLabel || ''}</span>
                     </div>
-                    {item.exercise.barbell && weightHint(item.exercise, kg) && <div className="px-1 text-[14px] text-mute">{weightHint(item.exercise, kg)}</div>}
+                    {barInfo && item.exercise.barbell && weightHint(item.exercise, kg) && <div className="px-1 text-[14px] text-mute">{weightHint(item.exercise, kg)}</div>}
                     <div className="mt-2.5 flex gap-2.5">
                       {!(item.exercise.bodyweight && !item.exercise.stepKg) && (
-                        <Stepper label={kgFieldLabel(item.exercise)} value={kg} step={stepFor(item.exercise, kg)} onChange={setKg} />
+                        <Stepper label={kgFieldLabel(item.exercise)} value={kg} step={stepFor(item.exercise, kg)} onChange={setKg} info={item.exercise.barbell === 'olympic' ? { open: barInfo, toggle: () => setBarInfo((v) => !v) } : undefined} />
                       )}
                       <Stepper label={unit} value={reps} step={item.exercise.unit === 'm' || item.exercise.unit === 's' ? 5 : 1} onChange={setReps} />
                     </div>

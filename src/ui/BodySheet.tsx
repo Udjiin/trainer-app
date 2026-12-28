@@ -19,13 +19,13 @@ export function BodySheet({ open, onClose }: { open: boolean; onClose: () => voi
   return (
     <Sheet open={open} onClose={onClose} title="Замер утром">
       <div className="space-y-3 pb-4">
-        <Stepper label="кг, вес тела" value={w} step={0.1} onChange={setW} />
+        <Stepper label="Вес тела" unit="кг" value={w} step={0.1} onChange={setW} big />
         {waist === null ? (
           <button className="h-11 w-full text-[15px] text-accent" onClick={() => setWaist(85)}>
             + талия (раз в 2 недели)
           </button>
         ) : (
-          <Stepper label="см, талия" value={waist} step={0.5} onChange={setWaist} />
+          <Stepper label="Талия" unit="см" value={waist} step={0.5} onChange={setWaist} />
         )}
         <p className="text-center text-[14px] text-mute">Натощак, после туалета, 3–4 раза в неделю. Смотрим среднее за неделю.</p>
         <Button

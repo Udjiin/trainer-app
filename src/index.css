@@ -203,9 +203,9 @@ h2,
   transition: transform 0.12s ease;
 }
 
-/* все фото — в одном тёмном, почти чёрно-белом тоне, чтобы не спорили с зелёным */
+/* фото цветные, чуть спокойнее оригинала */
 .photo {
-  filter: grayscale(1) brightness(0.8) contrast(1.06);
+  filter: saturate(0.75) brightness(0.9);
 }
 
 /* раскрытие фото из карточки дня в тренировку (View Transitions) */

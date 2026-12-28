@@ -67,58 +67,60 @@ export function Header({ title, sub, right, back }: { title: string; sub?: strin
   )
 }
 
-/** Крупная строка ввода: минус и плюс по краям (попасть можно не глядя), число посередине, под ним — подпись. */
-export function Stepper({ value, onChange, step, min = 0, label }: { value: number; onChange: (v: number) => void; step: number; min?: number; label: string }) {
+export function Stepper({
+  value,
+  onChange,
+  step,
+  min = 0,
+  label,
+  unit,
+  big,
+}: {
+  value: number
+  onChange: (v: number) => void
+  step: number
+  min?: number
+  label: string
+  unit?: string
+  big?: boolean
+}) {
   // пока поле в фокусе — показываем то, что набрано (чтобы можно было ввести «62,5»)
   const [draft, setDraft] = useState<string | null>(null)
-  const input = useRef<HTMLInputElement>(null)
-  const change = (dir: 1 | -1) => {
-    const next = Math.max(min, Math.round((value + dir * step) * 100) / 100)
-    if (next === value) return
-    onChange(next)
-    // число «перелистывается» в сторону изменения
-    if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches)
-      input.current?.animate(
-        [
-          { transform: `translateY(${dir * 14}px)`, opacity: 0 },
-          { transform: 'none', opacity: 1 },
-        ],
-        { duration: 180, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' },
-      )
-  }
-  const btn = 'press flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-white/[0.09] text-ink'
+  const dec = () => onChange(Math.max(min, Math.round((value - step) * 100) / 100))
+  const inc = () => onChange(Math.round((value + step) * 100) / 100)
   return (
-    <div className="flex items-center gap-2 rounded-[24px] bg-white/[0.05] p-2">
-      <button onClick={() => change(-1)} className={btn} aria-label={`${label}: меньше`}>
-        <Icon name="minus" size={24} />
-      </button>
-      <div className="min-w-0 flex-1 text-center">
-        <input
-          ref={input}
-          inputMode="decimal"
-          enterKeyHint="done"
-          aria-label={label}
-          value={draft ?? fmtKg(value)}
-          onFocus={(e) => {
-            setDraft(fmtKg(value))
-            const el = e.currentTarget
-            setTimeout(() => el.select(), 0)
-          }}
-          onChange={(e) => {
-            const t = e.target.value.replace(/[^\d.,]/g, '')
-            setDraft(t)
-            const n = Number(t.replace(',', '.'))
-            if (t !== '' && !Number.isNaN(n)) onChange(n)
-          }}
-          onBlur={() => setDraft(null)}
-          onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
-          className="block w-full min-w-0 bg-transparent text-center text-[34px] font-bold leading-[40px] tabular outline-none"
-        />
-        <div className="truncate text-[14px] leading-[18px] text-mute">{label}</div>
+    <div className="min-w-0 flex-1 rounded-[20px] bg-white/[0.06] p-2">
+      <div className="text-center eyebrow text-mute">{label}</div>
+      <div className="mt-1 flex items-center justify-between">
+        <button onClick={dec} className="press flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/[0.08] text-[22px] font-light text-ink" aria-label="меньше">
+          −
+        </button>
+        <div className="tabular min-w-0 flex-1 text-center">
+          <input
+            inputMode="decimal"
+            enterKeyHint="done"
+            value={draft ?? fmtKg(value)}
+            onFocus={(e) => {
+              setDraft(fmtKg(value))
+              const el = e.currentTarget
+              setTimeout(() => el.select(), 0)
+            }}
+            onChange={(e) => {
+              const t = e.target.value.replace(/[^\d.,]/g, '')
+              setDraft(t)
+              const n = Number(t.replace(',', '.'))
+              if (t !== '' && !Number.isNaN(n)) onChange(n)
+            }}
+            onBlur={() => setDraft(null)}
+            onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+            className={cx('w-full min-w-0 bg-transparent text-center font-bold outline-none', fmtKg(value).length >= 5 ? 'text-[20px]' : fmtKg(value).length === 4 ? 'text-[24px]' : big ? 'text-[34px]' : 'text-[28px]')}
+          />
+          {unit && <div className="-mt-1 text-[12px] text-mute">{unit}</div>}
+        </div>
+        <button onClick={inc} className="press flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/[0.08] text-[22px] font-light text-ink" aria-label="больше">
+          +
+        </button>
       </div>
-      <button onClick={() => change(1)} className={btn} aria-label={`${label}: больше`}>
-        <Icon name="plus" size={24} />
-      </button>
     </div>
   )
 }

@@ -6,13 +6,13 @@ import { HOWTO, exImg } from '../data/howto'
 import { ALTS, DAYS, EXERCISES, prescriptionOf, type DayId, type Muscle } from '../data/program'
 import { db } from '../db'
 import { addDays } from '../engine/calendar'
-import { adviseNextSet, crossSwapOptions, e1rm, kgLabel, muscleText, repPlan, stepFor, subStartKg, tiredMain, tiredMuscles, type Advice, type PlannedItem } from '../engine/coach'
+import { adviseNextSet, crossSwapOptions, e1rm, fmtKg, kgLabel, muscleText, repPlan, stepFor, subStartKg, tiredMain, tiredMuscles, type Advice, type PlannedItem } from '../engine/coach'
 import type { SetLog } from '../engine/types'
 import { useNow, useStates, useWakeLock } from '../ui/hooks'
 import { ExercisePhotos, ExerciseSheet } from '../ui/ExerciseSheet'
-import { kgFieldLabel, repsRange, rirText } from '../ui/format'
+import { kgFieldLabel, repsRange, rirText, weightHint, weightText } from '../ui/format'
 import { Button, Icon, Ring, Segments, Sheet, Stepper, TrainerSays, cx } from '../ui/kit'
-import { SetsBoard } from '../ui/SetHistory'
+import { LastSession } from '../ui/SetHistory'
 import { useHeroNav } from '../ui/transition'
 import { playRestOver, unlockAudio, useAudioReady } from '../ui/sound'
 
@@ -24,6 +24,9 @@ function setLabel(it: PlannedItem, kg: number, reps: number) {
   const u = it.exercise.unit === 'm' ? ' м' : it.exercise.unit === 's' ? ' с' : ''
   return it.exercise.bodyweight && !kg ? `${reps}${u || ' раз'}` : `${kgLabel(it.exercise, kg)} × ${reps}${u}`
 }
+
+const rirToFeel = (rir: number | null, target: number | null): Feel | null =>
+  rir === null || target === null ? null : rir >= target + 2 ? 'easy' : rir <= Math.max(0, target - 2) || rir === 0 ? 'hard' : 'ok'
 
 function mmss(sec: number) {
   const s = Math.max(0, Math.round(sec))
@@ -53,7 +56,6 @@ export function WorkoutScreen() {
   const [swapOpen, setSwapOpen] = useState(false)
   const [howOpen, setHowOpen] = useState<false | 'how' | 'history'>(false)
   const [listOpen, setListOpen] = useState(false)
-  const [menuOpen, setMenuOpen] = useState(false)
   const [painOpen, setPainOpen] = useState(false)
   const swipeX = useRef<number | null>(null)
   const [editing, setEditing] = useState<SetLog | null>(null)
@@ -265,13 +267,28 @@ export function WorkoutScreen() {
   const resting = restEnd !== null
 
   const go = (d: number) => setIdx(Math.max(0, Math.min(items.length - 1, cur + d)))
-  // одно действие внизу: записать подход → следующее упражнение → завершить
-  const complete = !!item && isComplete(item)
   const trainerLines = [record && record.exId === item?.exercise.id ? record.text : null, curAdvice && curAdvice.kind !== 'ok' ? curAdvice.text : null].filter((x): x is string => !!x)
-  const mainAction = !complete ? { label: 'Готово', on: recordSet, off: reps <= 0 } : allDone ? { label: 'Завершить тренировку', on: () => setFinishOpen(true), off: false } : { label: 'Следующее упражнение', on: () => setIdx(null), off: false }
+  const actions = item
+    ? [
+        { label: 'Замена', icon: 'swap', on: () => setSwapOpen(true), off: false, dot: !!tiredNow && done.length === 0 },
+        { label: 'Подход', icon: 'minus', on: () => changeSets(workout, item.slot, -1), off: item.sets <= Math.max(1, done.length) },
+        {
+          label: 'Подход',
+          icon: 'plus',
+          on: () => {
+            if (isComplete(item) && !isSkipped(item)) setIdx(cur)
+            changeSets(workout, item.slot, 1)
+          },
+          off: false,
+        },
+        { label: 'Позже', icon: 'later', on: postpone, off: !canPostpone },
+        { label: 'Пропуск', icon: 'skip', on: skip, off: false },
+      ]
+    : []
+
 
   return (
-    <div className="min-h-screen pb-28" data-screen-ready>
+    <div className="min-h-screen pb-36" data-screen-ready>
       {/* фото упражнения на весь верх, поверх — стеклянные кнопки и название */}
       <div
         className="hero relative h-[32vh] max-h-[300px] min-h-[210px] overflow-hidden"
@@ -304,7 +321,7 @@ export function WorkoutScreen() {
               {items.length ? `${cur + 1} из ${items.length}` : ''}
               <Icon name="list" size={16} className="text-ink/70" />
             </button>
-            <button onClick={() => setFinishOpen(true)} className={"glass press h-11 rounded-full px-4 text-[15px] font-semibold"}>
+            <button onClick={() => setFinishOpen(true)} className="glass press h-11 rounded-full px-4 text-[15px] font-semibold">
               Завершить
             </button>
           </div>
@@ -330,6 +347,13 @@ export function WorkoutScreen() {
                 </button>
               )}
             </div>
+            <div className="mt-2 flex flex-wrap gap-x-4 gap-y-0.5 text-[15px] text-ink/65 tabular">
+              <b className="font-semibold text-ink">{weightText(item)}</b>
+              <span>
+                {item.sets} × {repsRange(item)}
+                {item.exercise.unit === 's' ? ' с' : item.exercise.unit === 'm' ? ' м' : ''}
+              </span>
+            </div>
           </div>
         )}
       </div>
@@ -343,9 +367,9 @@ export function WorkoutScreen() {
 
           {/* разминочные подходы */}
           {item.warmup && done.length === 0 && (
-            <div>
-              <div className="mb-1.5 px-2 text-[14px] text-mute">Разминка</div>
-              <div className="flex gap-1.5">
+            <div className="flex items-center gap-2 px-1">
+              <div className="w-[68px] shrink-0 pl-1 text-[14px] text-mute">Разминка</div>
+              <div className="flex flex-1 gap-1.5">
                 {item.warmup.map((w, i) => {
                   const k = `${item.exercise.id}:${i}`
                   const on = wuDone.includes(k)
@@ -360,92 +384,107 @@ export function WorkoutScreen() {
             </div>
           )}
 
-          {/* прошлый раз и сегодня по подходам, ниже — крупные поля текущего подхода */}
-          <div className="rounded-[28px] bg-card p-2.5">
-            <SetsBoard
-              ex={item.exercise}
-              last={prev?.sessions[0]}
-              today={done}
-              planned={item.sets}
-              current={complete ? null : done.length}
-              onHistory={() => setHowOpen('history')}
-              onEdit={setEditing}
-            />
-            {!complete && (
-              <div className="mt-2.5 space-y-2">
-                {!(item.exercise.bodyweight && !item.exercise.stepKg) && <Stepper label={kgFieldLabel(item.exercise, kg)} value={kg} step={stepFor(item.exercise, kg)} onChange={setKg} />}
-                <Stepper label={targets ? unit : `${unit}, цель ${repsRange(item)}`} value={reps} step={item.exercise.unit === 'm' || item.exercise.unit === 's' ? 5 : 1} onChange={setReps} />
-              </div>
-            )}
+          {/* подходы: план и факт */}
+          <div className="rounded-[28px] bg-card p-2">
+            {prev && prev.sessions.length > 0 && <LastSession ex={item.exercise} session={prev.sessions[0]} onOpen={() => setHowOpen('history')} />}
+            <div className="flex gap-1.5 px-2 pb-1 pt-2.5">
+              {Array.from({ length: Math.max(item.sets, done.length) }, (_, i) => (
+                <span key={i} className={cx('h-[5px] flex-1 rounded-full', i < done.length ? 'bg-accent' : i === done.length && !isComplete(item) ? 'bg-accent/40' : 'bg-white/10')} />
+              ))}
+            </div>
+            {Array.from({ length: Math.max(item.sets, done.length) }, (_, i) => {
+              const s = done[i]
+              const isNext = i === done.length && !isComplete(item)
+              const unitLabel = item.exercise.unit === 'm' ? ' м' : item.exercise.unit === 's' ? ' с' : ''
+              const targetKg = isNext ? kg : curAdvice?.kg ?? done.at(-1)?.weight ?? item.kg
+              const pureBw = item.exercise.bodyweight && !item.exercise.stepKg
+              const repsGoal = targets?.[i] !== undefined && targetKg === item.kg ? String(targets[i]) : repsRange(item)
+              const target = pureBw ? `${repsGoal}${unitLabel || ' раз'}` : `${targetKg === null ? 'подбери' : targetKg === 0 && item.exercise.bodyweight ? 'свой вес' : `${fmtKg(targetKg)} кг`} × ${repsGoal}${unitLabel}`
+              if (isNext) {
+                return (
+                  <div key={i} className="px-2 pb-2 pt-2">
+                    <div className="flex items-baseline justify-between px-1">
+                      <span className="text-[17px] font-semibold">
+                        Подход {i + 1} из {item.sets}
+                      </span>
+                      <span className="text-[15px] text-mute">цель {repsGoal}{unitLabel || ''}</span>
+                    </div>
+                    {item.exercise.barbell && weightHint(item.exercise, kg) && <div className="px-1 text-[14px] text-mute">{weightHint(item.exercise, kg)}</div>}
+                    <div className="mt-2.5 flex gap-2.5">
+                      {!(item.exercise.bodyweight && !item.exercise.stepKg) && (
+                        <Stepper label={kgFieldLabel(item.exercise)} value={kg} step={stepFor(item.exercise, kg)} onChange={setKg} />
+                      )}
+                      <Stepper label={unit} value={reps} step={item.exercise.unit === 'm' || item.exercise.unit === 's' ? 5 : 1} onChange={setReps} />
+                    </div>
+                    <Button className="mt-3 w-full text-[17px]" onClick={recordSet} disabled={reps <= 0}>
+                      Готово
+                    </Button>
+                  </div>
+                )
+              }
+              return (
+                <div key={i} onClick={() => s && setEditing(s)} className={cx('flex items-center justify-between px-3 py-3', s && 'press', i > 0 && 'border-t border-white/[0.06]')}>
+                  <div className="flex items-center gap-3">
+                    <span className={cx('flex h-7 w-7 items-center justify-center rounded-full text-[14px] font-bold', s ? 'bg-lime text-onlime' : 'bg-white/[0.06] text-mute')}>
+                      {s ? <Icon name="check" size={14} /> : i + 1}
+                    </span>
+                    <span className={cx('text-[17px] tabular', s ? 'font-semibold' : 'text-mute')}>
+                      {s ? `${s.weight || item.exercise.bodyweight ? (s.weight ? `${fmtKg(s.weight)} кг` : 'свой вес') : '0 кг'} × ${s.reps}${unitLabel}` : target}
+                    </span>
+                  </div>
+                  {s && (
+                    <div className="flex items-center gap-2">
+                      {(() => {
+                        const f = rirToFeel(s.rir, item.rir)
+                        return f && f !== 'ok' ? <span className={cx('text-[14px]', f === 'hard' ? 'text-ember' : 'text-ink/70')}>{FEEL_LABEL[f].toLowerCase()}</span> : null
+                      })()}
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          if (s.id && confirm('Удалить подход?')) deleteSet(s.id)
+                        }}
+                        className="press -my-2 -mr-3 flex h-11 w-11 items-center justify-center text-mute"
+                        aria-label="удалить"
+                      >
+                        <Icon name="close" size={16} />
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )
+            })}
           </div>
 
           {trainerLines.length > 0 && <TrainerSays compact lines={trainerLines} />}
 
+          {isComplete(item) &&
+            (allDone ? (
+              <Button className="w-full" onClick={() => setFinishOpen(true)}>
+                Завершить тренировку
+              </Button>
+            ) : (
+              <Button kind="soft" className="w-full" onClick={() => setIdx(null)}>
+                Следующее упражнение
+              </Button>
+            ))}
         </div>
       )}
 
-      {/* главная кнопка всегда на одном месте под большим пальцем, остальное — в «···» */}
+      {/* нижняя стеклянная панель действий, как таб-бар iOS */}
       {item && !resting && (
-        <div className="fixed inset-x-0 bottom-0 z-30 bg-gradient-to-t from-black via-black/90 to-transparent px-4 pt-6" style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 14px)' }}>
-          <div className="mx-auto flex max-w-md gap-2.5">
-            <button onClick={() => setMenuOpen(true)} className="glass press flex h-[58px] w-[58px] shrink-0 items-center justify-center rounded-full" aria-label="Ещё действия">
-              <span className="relative">
-                <Icon name="dots" size={26} />
-                {!!tiredNow && done.length === 0 && <span className="absolute -right-1.5 -top-1 h-2 w-2 rounded-full bg-ember" />}
-              </span>
-            </button>
-            <Button className="!h-[58px] flex-1" onClick={mainAction.on} disabled={mainAction.off}>
-              {mainAction.label}
-            </Button>
-          </div>
-        </div>
-      )}
-
-      {item && (
-        <Sheet open={menuOpen} onClose={() => setMenuOpen(false)} title={exName(item)}>
-          <div className="pb-2">
-            <div className="flex min-h-[60px] items-center justify-between">
-              <span className="text-[17px]">Подходы</span>
-              <div className="flex items-center gap-1">
-                <button onClick={() => changeSets(workout, item.slot, -1)} disabled={item.sets <= Math.max(1, done.length)} className="press flex h-11 w-11 items-center justify-center rounded-full bg-white/[0.09] disabled:opacity-30" aria-label="Убрать подход">
-                  <Icon name="minus" size={20} />
-                </button>
-                <span className="w-10 text-center text-[20px] font-semibold tabular">{item.sets}</span>
-                <button
-                  onClick={() => {
-                    if (complete && !isSkipped(item)) setIdx(cur)
-                    void changeSets(workout, item.slot, 1)
-                  }}
-                  className="press flex h-11 w-11 items-center justify-center rounded-full bg-white/[0.09]"
-                  aria-label="Добавить подход"
-                >
-                  <Icon name="plus" size={20} />
-                </button>
-              </div>
-            </div>
-            {[
-              { label: 'Заменить упражнение', sub: tiredNow && done.length === 0 ? 'Эти мышцы работали вчера' : null, icon: 'swap', on: () => setSwapOpen(true), off: false },
-              { label: 'Сделать позже', sub: null, icon: 'later', on: postpone, off: !canPostpone },
-              { label: 'Пропустить упражнение', sub: null, icon: 'skip', on: skip, off: isSkipped(item) },
-            ].map((b) => (
-              <button
-                key={b.label}
-                disabled={b.off}
-                onClick={() => {
-                  setMenuOpen(false)
-                  void b.on()
-                }}
-                className="press flex min-h-[60px] w-full items-center justify-between border-t border-white/[0.07] text-left disabled:opacity-30"
-              >
-                <span>
-                  <span className="block text-[17px]">{b.label}</span>
-                  {b.sub && <span className="block text-[14px] text-ember">{b.sub}</span>}
+        <div className="fixed inset-x-0 bottom-0 z-30 px-4" style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 12px)' }}>
+          <div className="glass mx-auto flex h-[62px] max-w-md items-center justify-around rounded-full px-2">
+            {actions.map((b, i) => (
+              <button key={i} onClick={b.on} disabled={b.off} className="press flex h-[50px] flex-1 flex-col items-center justify-center gap-0.5 rounded-full text-[12px] font-semibold text-ink/75 disabled:opacity-30">
+                <span className="relative">
+                  <Icon name={b.icon} size={20} />
+                  {'dot' in b && b.dot && <span className="absolute -right-1 -top-0.5 h-2 w-2 rounded-full bg-ember" />}
                 </span>
-                <Icon name={b.icon} size={22} className="mr-2.5 text-ink/60" />
+                {b.label}
               </button>
             ))}
           </div>
-        </Sheet>
+        </div>
       )}
 
       <Sheet open={listOpen} onClose={() => setListOpen(false)} title={plan.title}>
@@ -737,8 +776,8 @@ function EditSetSheet({ set, item, onClose }: { set: SetLog | null; item?: Plann
     <Sheet open={!!set} onClose={onClose} title={set ? `Исправить подход ${set.setIndex + 1}` : ''}>
       {set && ex && (
         <div className="space-y-3 pb-2">
-          <div className="space-y-2">
-            {!(ex.bodyweight && !ex.stepKg) && <Stepper label={kgFieldLabel(ex, kg)} value={kg} step={stepFor(ex, kg)} onChange={setKg} />}
+          <div className="flex gap-2">
+            {!(ex.bodyweight && !ex.stepKg) && <Stepper label={kgFieldLabel(ex)} value={kg} step={stepFor(ex, kg)} onChange={setKg} />}
             <Stepper label={ex.unit === 's' ? 'секунды' : ex.unit === 'm' ? 'метры' : 'повторы'} value={reps} step={1} onChange={setReps} />
           </div>
           <Button
@@ -751,16 +790,6 @@ function EditSetSheet({ set, item, onClose }: { set: SetLog | null; item?: Plann
           >
             Сохранить
           </Button>
-          <button
-            className="press h-11 w-full text-[15px] text-rose"
-            onClick={async () => {
-              if (!confirm('Удалить подход?')) return
-              await deleteSet(set.id!)
-              onClose()
-            }}
-          >
-            Удалить подход
-          </button>
         </div>
       )}
     </Sheet>

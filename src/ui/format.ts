@@ -47,12 +47,24 @@ export function rirText(rir: number | null) {
   return `Заканчивай подход, когда можешь ещё ~${rir} ${plural(rir, 'раз', 'раза', 'раз')}`
 }
 
-/** Подпись поля веса при записи подхода; у штанги сразу видно, сколько вешать на сторону */
-export function kgFieldLabel(ex: Exercise, kg?: number): string {
-  if (ex.bodyweight) return 'кг дополнительно'
-  if (ex.barbell === 'olympic' && kg !== undefined && kg >= 20) return kg === 20 ? 'кг, пустой гриф' : `гриф + по ${String(Math.round(((kg - 20) / 2) * 100) / 100).replace('.', ',')} на сторону`
+/** Пояснение к весу: штанга — вместе с грифом, гантели — вес одной */
+export function weightHint(ex: Exercise, kg: number | null): string | null {
+  if (kg === null || kg <= 0) return null
+  if (ex.barbell === 'olympic') {
+    if (kg <= 20) return 'пустой гриф 20 кг'
+    const side = String(Math.round(((kg - 20) / 2) * 100) / 100).replace('.', ',')
+    return `гриф 20 + по ${side} кг на сторону`
+  }
+  if (ex.barbell === 'ez') return 'вместе с грифом'
+  if (ex.dumbbellPair) return `каждая гантель ${fmtKg(kg)} кг`
+  return null
+}
+
+/** Подпись поля веса при записи подхода */
+export function kgFieldLabel(ex: Exercise): string {
+  if (ex.bodyweight) return 'доп. кг'
   if (ex.barbell) return 'кг с грифом'
-  if (ex.dumbbellPair) return 'кг, одна гантель'
+  if (ex.dumbbellPair) return 'кг 1 гантели'
   return 'кг'
 }
 

@@ -18,56 +18,30 @@ const MAX_COLS = 5
 const cols = (n: number) => ({ gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))` })
 
 /** Один подход: сверху вес, под ним повторы. Если веса нет нигде (подтягивания без отягощения) — только повторы. */
-function SetCell({ ex, set, weighted, best, quiet }: { ex: Exercise; set: SetLog; weighted: boolean; best?: boolean; quiet?: boolean }) {
+function SetCell({ ex, set, weighted, best }: { ex: Exercise; set: SetLog; weighted: boolean; best?: boolean }) {
   const kg = !weighted ? null : ex.bodyweight ? (set.weight > 0 ? `+${fmtKg(set.weight)}` : 'свой') : fmtKg(set.weight)
   return (
     <div className="min-w-0 text-center leading-tight tabular">
-      <div className={cx('text-[17px] font-semibold', best ? 'text-accent' : quiet && 'font-medium text-ink/75')}>{kg ?? `${set.reps}${unitOf(ex)}`}</div>
+      <div className={cx('text-[17px] font-semibold', best && 'text-accent')}>{kg ?? `${set.reps}${unitOf(ex)}`}</div>
       {kg && <div className={cx('mt-0.5 text-[14px]', best ? 'text-accent' : 'text-mute')}>× {set.reps}{unitOf(ex)}</div>}
     </div>
   )
 }
 
-/**
- * Прошлый раз и сегодня друг под другом: колонка — номер подхода.
- * Прошлый раз открывает всю историю, сегодняшний подход — исправление. Высота не меняется по ходу упражнения.
- */
-export function SetsBoard({ ex, last, today, planned, current, onHistory, onEdit }: { ex: Exercise; last?: HistorySession; today: SetLog[]; planned: number; current: number | null; onHistory: () => void; onEdit: (s: SetLog) => void }) {
-  const total = Math.max(planned, today.length)
-  const n = Math.min(MAX_COLS, Math.max(total, last?.sets.length ?? 0))
-  const weightedToday = today.some((x) => x.weight > 0)
+/** Прошлый раз по подходам. Касание открывает всю историю. */
+export function LastSession({ ex, session, onOpen }: { ex: Exercise; session: HistorySession; onOpen: () => void }) {
   return (
-    <div>
-      {last && (
-        <button onClick={onHistory} className="press block w-full px-1 pb-3 text-left">
-          <span className="flex min-h-8 items-center justify-between px-2 text-[14px] text-mute">
-            <span>Прошлый раз, {shortDate(last.date)}</span>
-            <span className="text-ink/70">История ›</span>
-          </span>
-          <div className="grid gap-y-2" style={cols(n)}>
-            {last.sets.map((s) => (
-              <SetCell key={s.id} ex={ex} set={s} weighted={last.sets.some((x) => x.weight > 0)} quiet />
-            ))}
-          </div>
-        </button>
-      )}
-      <div className={cx('grid gap-y-2 px-1', last && 'border-t border-white/[0.07] pt-2')} style={cols(n)}>
-        {Array.from({ length: total }, (_, i) => {
-          const s = today[i]
-          if (s)
-            return (
-              <button key={i} onClick={() => onEdit(s)} aria-label={`Исправить подход ${i + 1}`} className="press flex h-[52px] items-center justify-center rounded-2xl">
-                <SetCell ex={ex} set={s} weighted={weightedToday} best />
-              </button>
-            )
-          return (
-            <div key={i} className="flex h-[52px] items-center justify-center" aria-label={i === current ? `Сейчас подход ${i + 1}` : `Подход ${i + 1}`}>
-              <span className={cx('flex h-9 w-9 items-center justify-center rounded-full text-[15px] font-semibold tabular', i === current ? 'bg-white text-black' : 'bg-white/[0.06] text-mute')}>{i + 1}</span>
-            </div>
-          )
-        })}
+    <button onClick={onOpen} className="press block w-full rounded-[20px] bg-white/[0.05] px-2 pb-2.5 pt-2 text-left">
+      <span className="flex justify-between px-1.5 text-[14px] text-mute">
+        <span>Прошлый раз, {shortDate(session.date)}</span>
+        <span className="font-medium text-ink/80">Вся история ›</span>
+      </span>
+      <div className="mt-1.5 grid gap-y-2" style={cols(Math.min(MAX_COLS, session.sets.length))}>
+        {session.sets.map((s) => (
+          <SetCell key={s.id} ex={ex} set={s} weighted={session.sets.some((x) => x.weight > 0)} />
+        ))}
       </div>
-    </div>
+    </button>
   )
 }
 

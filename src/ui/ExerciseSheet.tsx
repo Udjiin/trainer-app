@@ -7,6 +7,7 @@ import { db } from '../db'
 import { shortDate } from '../engine/calendar'
 import { e1rm, fmtKg } from '../engine/coach'
 import { Icon, Sheet, cx } from './kit'
+import { HistoryTable } from './SetHistory'
 
 /** Две фазы упражнения, сменяют друг друга — получается «анимация» движения. */
 export function ExercisePhotos({ id, className, fill, dots = true }: { id: string; className?: string; fill?: boolean; dots?: boolean }) {
@@ -35,11 +36,11 @@ export function ExerciseThumb({ id, size = 44 }: { id: string; size?: number }) 
 
 type Tab = 'how' | 'history'
 
-export function ExerciseSheet({ id, onClose, swapName, tip }: { id: string | null; onClose: () => void; swapName?: string; tip?: string | null }) {
-  const [tab, setTab] = useState<Tab>('how')
+export function ExerciseSheet({ id, onClose, swapName, tip, startTab = 'how' }: { id: string | null; onClose: () => void; startTab?: Tab; swapName?: string; tip?: string | null }) {
+  const [tab, setTab] = useState<Tab>(startTab)
   useEffect(() => {
-    setTab('how')
-  }, [id])
+    setTab(startTab)
+  }, [id, startTab])
   const ex = id ? EXERCISES[id] : null
   const h = id ? HOWTO[id] : null
   const tech = id ? TECHNIQUE.find((t) => t.id === id) : undefined
@@ -126,17 +127,23 @@ function History({ id }: { id: string }) {
     for (const s of sets) (m.get(s.workoutId) ?? m.set(s.workoutId, []).get(s.workoutId)!).push(s)
     return [...m.entries()]
       .map(([wid, ss]) => ({
+        workoutId: wid,
         date: dateOf.get(wid) ?? '',
-        sets: ss.sort((a, b) => a.at - b.at),
+        sets: ss.sort((a, b) => a.setIndex - b.setIndex || a.at - b.at),
         top: Math.max(...ss.map((s) => s.weight)),
         best: Math.max(...ss.map((s) => e1rm(s.weight, s.reps))),
       }))
       .filter((s) => s.date)
-      .sort((a, b) => a.date.localeCompare(b.date))
+      .sort((a, b) => a.date.localeCompare(b.date) || a.sets[0].at - b.sets[0].at)
   }, [sets, dateOf])
 
   const usesWeight = !ex.bodyweight || sets.some((s) => s.weight > 0)
-  const bestSet = sets.reduce<(typeof sets)[number] | null>((b, s) => (!b || e1rm(s.weight, s.reps) > e1rm(b.weight, b.reps) ? s : b), null)
+  const bestSet = sets.reduce<(typeof sets)[number] | null>((b, s) => {
+    if (!b) return s
+    // без веса сравниваем повторы
+    const d = e1rm(s.weight, s.reps) - e1rm(b.weight, b.reps)
+    return d > 0 || (d === 0 && s.reps > b.reps) ? s : b
+  }, null)
 
   return (
     <div className="space-y-4">
@@ -147,17 +154,17 @@ function History({ id }: { id: string }) {
           <div className="grid grid-cols-2 gap-2">
             <div className="rounded-2xl bg-card2 p-3">
               <div className="text-[12px] text-mute">Лучший подход</div>
-              <div className="mt-0.5 text-[20px] font-bold tabular">{bestSet ? `${fmtKg(bestSet.weight)} × ${bestSet.reps}` : '—'}</div>
+              <div className="mt-0.5 text-[20px] font-bold tabular">{bestSet ? (bestSet.weight > 0 ? `${ex.bodyweight ? '+' : ''}${fmtKg(bestSet.weight)} × ${bestSet.reps}` : bestSet.reps) : '—'}</div>
             </div>
             <div className="rounded-2xl bg-card2 p-3">
-              <div className="text-[12px] text-mute">{usesWeight ? 'Оценка 1ПМ' : 'Тренировок'}</div>
+              <div className="text-[12px] text-mute">{!ex.bodyweight ? 'Оценка 1ПМ' : 'Тренировок'}</div>
               <div className="mt-0.5 text-[20px] font-bold tabular text-lime">
-                {usesWeight ? `${fmtKg(Math.round(Math.max(...sessions.map((s) => s.best)) * 2) / 2)} кг` : sessions.length}
+                {!ex.bodyweight ? `${fmtKg(Math.round(Math.max(...sessions.map((s) => s.best)) * 2) / 2)} кг` : sessions.length}
               </div>
             </div>
           </div>
           {sessions.length > 1 && usesWeight && (
-            <div className="-mx-2 h-36">
+            <div className="-mx-2 h-28">
               <ResponsiveContainer>
                 <LineChart data={sessions.map((s) => ({ d: shortDate(s.date), top: s.top }))} margin={{ top: 8, right: 12, left: -22, bottom: 0 }}>
                   <XAxis dataKey="d" stroke="#8b919c" fontSize={11} tickLine={false} axisLine={false} />
@@ -168,17 +175,7 @@ function History({ id }: { id: string }) {
               </ResponsiveContainer>
             </div>
           )}
-          <div className="space-y-1.5">
-            {sessions
-              .slice(-6)
-              .reverse()
-              .map((s) => (
-                <div key={s.date + s.sets[0].id} className="rounded-2xl bg-card2 px-4 py-2.5">
-                  <div className="text-[13px] text-mute">{shortDate(s.date)}</div>
-                  <div className="text-[15px] tabular">{s.sets.map((x) => (x.weight ? `${fmtKg(x.weight)}×${x.reps}` : `${x.reps}`)).join('  ·  ')}</div>
-                </div>
-              ))}
-          </div>
+          <HistoryTable ex={ex} sessions={[...sessions].reverse()} bestId={bestSet?.id} />
         </>
       )}
     </div>

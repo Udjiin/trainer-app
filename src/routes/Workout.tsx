@@ -12,6 +12,7 @@ import { useNow, useStates, useWakeLock } from '../ui/hooks'
 import { ExercisePhotos, ExerciseSheet } from '../ui/ExerciseSheet'
 import { kgFieldLabel, repsRange, rirText, weightHint, weightText } from '../ui/format'
 import { Button, Chips, Icon, Ring, Sheet, Stepper, TrainerSays, cx } from '../ui/kit'
+import { LastSession } from '../ui/SetHistory'
 import { playRestOver, unlockAudio, useAudioReady } from '../ui/sound'
 
 type Feel = 'easy' | 'ok' | 'hard'
@@ -45,7 +46,7 @@ export function WorkoutScreen() {
   const [restTotal, setRestTotal] = useState(120)
   const [finishOpen, setFinishOpen] = useState(false)
   const [swapOpen, setSwapOpen] = useState(false)
-  const [howOpen, setHowOpen] = useState(false)
+  const [howOpen, setHowOpen] = useState<false | 'how' | 'history'>(false)
   const [listOpen, setListOpen] = useState(false)
   const swipeX = useRef<number | null>(null)
   const [editing, setEditing] = useState<SetLog | null>(null)
@@ -334,7 +335,7 @@ export function WorkoutScreen() {
                 {(swapName || item.swappedFrom) && <div className="mt-0.5 text-[13px] text-ink/60">замена: {(item.swappedFrom ?? item.exercise).name}</div>}
               </div>
               {HOWTO[item.exercise.id] && (
-                <button onClick={() => setHowOpen(true)} className="glass press mb-1 h-9 shrink-0 rounded-full px-3.5 text-[13px] font-semibold">
+                <button onClick={() => setHowOpen('how')} className="glass press mb-1 h-9 shrink-0 rounded-full px-3.5 text-[13px] font-semibold">
                   Как делать
                 </button>
               )}
@@ -378,7 +379,7 @@ export function WorkoutScreen() {
 
           {/* подходы: план и факт */}
           <div className="rounded-[28px] bg-card p-2">
-            {prev && prev.sessions.length > 0 && <History item={item} sessions={prev.sessions} rp={rp} />}
+            {prev && prev.sessions.length > 0 && <LastSession ex={item.exercise} session={prev.sessions[0]} onOpen={() => setHowOpen('history')} />}
             <div className="flex gap-1.5 px-2 pb-1 pt-2.5">
               {Array.from({ length: Math.max(item.sets, done.length) }, (_, i) => (
                 <span key={i} className={cx('h-[5px] flex-1 rounded-full', i < done.length ? 'bg-lime' : i === done.length && !isComplete(item) ? 'bg-lime/40' : 'bg-white/10')} />
@@ -604,7 +605,7 @@ export function WorkoutScreen() {
 
       <EditSetSheet set={editing} item={items.find((it) => it.exercise.id === editing?.exerciseId)} onClose={() => setEditing(null)} />
 
-      {item && <ExerciseSheet id={howOpen ? item.exercise.id : null} swapName={swapName} tip={rirText(item.rir)} onClose={() => setHowOpen(false)} />}
+      {item && <ExerciseSheet id={howOpen ? item.exercise.id : null} startTab={howOpen || 'how'} swapName={swapName} tip={rirText(item.rir)} onClose={() => setHowOpen(false)} />}
     </div>
   )
 }
@@ -771,28 +772,5 @@ function EditSetSheet({ set, item, onClose }: { set: SetLog | null; item?: Plann
         </div>
       )}
     </Sheet>
-  )
-}
-
-/** Последние тренировки по упражнению: плитки «дата · повторы», ориентир подсвечен, ниже цель на сегодня. */
-function History({ item, sessions, rp }: { item: PlannedItem; sessions: { date: string; sets: SetLog[] }[]; rp: ReturnType<typeof repPlan> }) {
-  const reps = (xs: SetLog[]) => {
-    const same = xs.every((x) => x.weight === xs[0].weight)
-    const w = same && xs[0].weight !== item.kg ? (xs[0].weight ? `${fmtKg(xs[0].weight)} кг × ` : '') : ''
-    return same ? `${w}${xs.map((x) => x.reps).join(' · ')}` : xs.map((x) => `${fmtKg(x.weight)}×${x.reps}`).join(' ')
-  }
-  const dd = (iso: string) => `${iso.slice(8, 10)}.${iso.slice(5, 7)}`
-  return (
-    <div className="flex items-baseline gap-3 overflow-x-auto px-3 pt-2 text-[14px] tabular no-scrollbar">
-      <span className="shrink-0 text-mute">Прошлые разы</span>
-      {sessions.map((x, i) => {
-        const ref = rp && rp.refIdx === i && sessions.length > 1
-        return (
-          <span key={x.date + i} className={cx('shrink-0', i === 0 || ref ? 'font-semibold text-ink' : 'text-mute')} title={dd(x.date)}>
-            {reps(x.sets)}
-          </span>
-        )
-      })}
-    </div>
   )
 }

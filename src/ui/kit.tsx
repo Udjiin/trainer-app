@@ -169,6 +169,7 @@ function unlockScroll() {
 
 export function Sheet({ open, onClose, children, title }: { open: boolean; onClose: () => void; children: ReactNode; title?: string }) {
   const [drag, setDrag] = useState(0)
+  const [scrolled, setScrolled] = useState(false)
   const startY = useRef<number | null>(null)
   const panel = useRef<HTMLDivElement>(null)
 
@@ -186,6 +187,7 @@ export function Sheet({ open, onClose, children, title }: { open: boolean; onClo
   }, [open])
   useEffect(() => {
     setDrag(0)
+    setScrolled(false)
   }, [open])
   if (!open) return null
 
@@ -212,13 +214,15 @@ export function Sheet({ open, onClose, children, title }: { open: boolean; onClo
       <div className="sheet relative w-full max-w-lg">
       <div
         ref={panel}
+        onScroll={(e) => setScrolled(e.currentTarget.scrollTop > 4)}
         onTouchStart={onStart}
         onTouchMove={onMove}
         onTouchEnd={onEnd}
         style={{ transform: drag ? `translateY(${drag}px)` : undefined, transition: startY.current === null ? 'transform 0.2s ease' : 'none' }}
         className="glass-strong safe-bottom max-h-[88vh] w-full overflow-y-auto overscroll-contain rounded-t-[32px] px-5"
       >
-        <div className="sticky top-0 z-10 -mx-5 mb-3 px-5 pb-2 pt-2.5">
+        {/* при прокрутке шапка непрозрачная, чтобы текст не просвечивал под заголовком */}
+        <div className={cx('sticky top-0 z-10 -mx-5 mb-3 px-5 pb-2 pt-2.5 transition-colors', scrolled && 'bg-[#161619] shadow-[0_1px_0_rgb(255_255_255/0.08)]')}>
           <div className="mx-auto h-[5px] w-9 rounded-full bg-white/25" />
           <div className="mt-2 flex items-start justify-between gap-3">
             <h2 className="min-w-0 text-[21px] font-bold leading-tight">{title}</h2>

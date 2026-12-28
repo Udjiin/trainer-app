@@ -64,6 +64,9 @@ export function kgLabel(ex: Exercise, kg: number): string {
   return ex.dumbbellPair ? `2 × ${fmtKg(kg)} кг` : `${fmtKg(kg)} кг`
 }
 
+/** Шаг вниз: с 10 кг гантели идём на 9, а не сразу на 7,5–8 (до 10 кг они через 1 кг). */
+const stepDown = (ex: Exercise, kg: number) => stepFor(ex, kg - 0.01)
+
 /** Снизить вес примерно на долю frac, но минимум на один шаг снаряда. */
 export function lowerKg(kg: number, frac: number, step: number): number {
   return Math.max(0, Math.min(roundDown(kg * (1 - frac), step), roundTo(kg - step, step)))
@@ -197,15 +200,16 @@ export function planWorkout(
       notes.push('Разгрузка: вдвое меньше подходов, вес тот же')
     } else if (info.comeback && info.comeback >= 8 && kg !== null && kg > 0 && !forceLight) {
       const was = kg
-      kg = lowerKg(kg, 0.1, weightStep(ex, kg))
+      kg = lowerKg(kg, 0.1, stepDown(ex, kg))
       notes.push(`После перерыва ${info.comeback} дн.: ${kgLabel(ex, kg)} вместо ${fmtKg(was)}`)
     } else if (forceLight) {
       sets = Math.max(2, Math.round(sets * 0.55))
-      if (kg !== null && kg > 0) {
+      // легче делаем только базовые: устали они. У остальных, как в разгрузку, меньше подходов при том же весе
+      if (ex.main && kg !== null && kg > 0) {
         const was = kg
-        kg = lowerKg(kg, 0.125, weightStep(ex))
+        kg = lowerKg(kg, 0.125, stepDown(ex, kg))
         notes.push(`Лёгкий вариант: меньше подходов, вес ${kgLabel(ex, kg)} вместо ${fmtKg(was)}`)
-      } else notes.push('Лёгкий вариант: меньше подходов')
+      } else notes.push(kg ? 'Лёгкий вариант: меньше подходов, вес тот же' : 'Лёгкий вариант: меньше подходов')
     }
     if (st?.memo && !light) notes.unshift(`Помню: ${st.memo}`)
     if (sub)
@@ -357,7 +361,7 @@ export function adviseNextSet(item: PlannedItem, last: SetLog): Advice {
     return { kind: 'stop', kg: null, text: 'Боль 7+. Упражнение закончено. Не терпи — к врачу или физиотерапевту.' }
   }
   if (last.pain >= 4) {
-    const kg = noWeight ? 0 : lowerKg(last.weight, 0.2, step)
+    const kg = noWeight ? 0 : lowerKg(last.weight, 0.2, stepDown(ex, last.weight))
     return {
       kind: 'swap',
       kg,
@@ -370,7 +374,7 @@ export function adviseNextSet(item: PlannedItem, last: SetLog): Advice {
   if (tooHeavy) {
     const why = last.reps < item.repsMin ? `Недобор: ${last.reps} вместо ${item.repsMin}.` : 'Тяжело пошло.'
     if (noWeight) return { kind: 'down', kg: 0, text: `${why} Следующий подход — сколько получится чисто, без рывков.` }
-    const kg = lowerKg(last.weight, 0.05, step)
+    const kg = lowerKg(last.weight, 0.05, stepDown(ex, last.weight))
     return { kind: 'down', kg, text: `${why} ${downText(ex, last.weight, kg)}.` }
   }
   // вес явно лёгкий (повторов сильно больше цели) — поднимаем сразу, не дожидаясь следующей тренировки
@@ -405,6 +409,7 @@ const bySet = (xs: SetLog[]) => [...xs].sort((a, b) => a.setIndex - b.setIndex |
  * Ориентир — лучшая из последних тренировок с этим же весом:
  *  • если лучшая и есть прошлый раз — в каждом подходе на 1 повтор больше;
  *  • если прошлый раз просел — цель вернуться к своему уровню, без +1 (один слабый день не опускает планку).
+ * В прошлый раз с этим весом (или тяжелее) была только часть подходов → цель не ниже этих повторов.
  * Вес сменился и с ним нет недавних тренировок → null (работаем по диапазону).
  * history — сеансы по этому упражнению, от новых к старым.
  */
@@ -418,7 +423,12 @@ export function repPlan(item: Pick<PlannedItem, 'sets' | 'repsMin' | 'repsMax' |
     if (!xs.length || !xs.every((x) => x.weight === item.kg)) return
     if (refIdx < 0 || score(xs) > score(recent[refIdx])) refIdx = i
   })
-  if (refIdx < 0) return null
+  if (refIdx < 0) {
+    const known = recent[0].filter((x) => x.weight >= item.kg!)
+    if (!item.kg || !known.length) return null
+    const floor = Math.min(item.repsMax, Math.max(item.repsMin, Math.min(...known.map((x) => x.reps))))
+    return { targets: Array.from({ length: item.sets }, () => floor), refIdx: 0, dip: false }
+  }
   const ref = recent[refIdx]
   const plus = refIdx === 0 ? 1 : 0
   const dip = refIdx > 0 && recent[0].length > 0 && recent[0].every((x) => x.weight === item.kg)
@@ -539,9 +549,13 @@ export function progressExercise(
     },
   })
 
+  // лёгкая тренировка веса не снижает и не разгоняет, но если сам взял больше и справился — это новый рабочий вес
+  const proven = sets.filter((s) => s.weight === work)
+  if (ctx.light && !painStop && base.weight !== null && work > base.weight && proven.every((s) => s.reps >= item.repsMin && rirOk(s)))
+    return out('increase', work, `Тренировка лёгкая, но ты взял больше плана и справился. Рабочий вес теперь ${kgLabel(ex, work)}.`, { failStreak: 0, struggle: 0, stall: 0 }, 'up')
   if (ctx.light) return out('keep', base.weight ?? work, 'Лёгкая тренировка — веса не трогаем.', { struggle: 0, stall: base.stall, lastKg: base.lastKg, lastReps: base.lastReps, tailFail: base.tailFail, memo: base.memo, noUp: base.noUp }, 'light')
   if (painStop) {
-    const kg = lowerKg(work, 0.2, step)
+    const kg = lowerKg(work, 0.2, stepDown(ex, work))
     return out('keep', kg, `Была боль 4+. Следующий раз ${kgLabel(ex, kg)}, смотрим на ощущения.`, { failStreak: 0, memo: 'в прошлый раз была боль — вес ниже, следи за ощущениями' }, 'pain')
   }
 
@@ -561,7 +575,7 @@ export function progressExercise(
         return out('increase', work + 2 * step, `Все подходы легко. Разгоняемся: следующий раз ${kgLabel(ex, work + 2 * step)} (+${fmtKg(2 * step)} кг).`, { failStreak: 0 }, 'up2')
       // плато не объявляем в день рекорда: сила растёт, просто не в сумме повторов
       if (!top && !pr && stall >= 3 && work > 0 && step > 0) {
-        const kg = lowerKg(work, 0.1, step)
+        const kg = lowerKg(work, 0.1, stepDown(ex, work))
         return out('decrease', kg, `Плато: 3 тренировки без роста. ${downText(ex, work, kg)} и разгоняемся заново — так ломают застой.`, { failStreak: 0, stall: 0, memo: 'вес снижен из-за плато — работай чисто, разгоняемся заново' }, 'plateau')
       }
       // явно сильнее: во всех подходах на 2+ повтора больше верха диапазона → сразу два шага
@@ -594,12 +608,18 @@ export function progressExercise(
         return out('keep', work, `Вес снизил по ходу тренировки. Следующий раз начинаем с ${kgLabel(ex, work)}.`, { failStreak: 1, memo: `в прошлый раз вес снизили по ходу — начинаем с ${fmtKg(work)} кг` }, 'lowered')
       }
       if (hit || !enough) return out('keep', work, hit ? `Держим вес, пока не возьмёшь ${item.repsMax} во всех подходах.` : 'Сделано меньше подходов, чем по плану. Вес тот же.', { failStreak: hit ? 0 : base.failStreak }, hit ? 'hold' : 'short')
+      // низ диапазона взят во всех подходах, просто тяжело — это не недобор, вес не снижаем
+      if (counted.every((s) => s.reps >= item.repsMin))
+        return out('keep', work, `Повторы взял, но на пределе. Вес тот же, пока не возьмёшь ${item.repsMax} во всех подходах.`, { failStreak: 0 }, 'hold')
       const fs = base.failStreak + 1
-      if (fs >= 2) {
-        const kg = lowerKg(work, 0.1, step)
-        return out('decrease', kg, `Второй раз подряд не добрал ${item.repsMin} повторов. ${downText(ex, work, kg)} и снова вверх.`, { failStreak: 0, memo: 'вес снижен после двух недоборов — работай чисто' }, 'miss2')
+      const kg = lowerKg(work, 0.1, stepDown(ex, work))
+      // на малых весах один шаг — уже больше 20% (10 → 7,5): снижаем только после трёх недоборов
+      const need2 = work > 0 && (work - kg) / work > 0.2 ? 3 : 2
+      if (fs >= need2) {
+        const times = need2 === 3 ? 'Третий' : 'Второй'
+        return out('decrease', kg, `${times} раз подряд не добрал ${item.repsMin} повторов. ${downText(ex, work, kg)} и снова вверх.`, { failStreak: 0, memo: `вес снижен с ${fmtKg(work)} до ${fmtKg(kg)} кг: ${need2 === 3 ? 'три' : 'два'} раза подряд меньше ${item.repsMin} повторов` }, 'miss2')
       }
-      return out('keep', work, `Не добрал до ${item.repsMin} повторов. Повторяем вес — один слабый день ничего не решает.`, { failStreak: fs, memo: `в прошлый раз не добрал до ${item.repsMin} — сегодня цель добрать во всех подходах` }, 'miss')
+      return out('keep', work, `Не добрал до ${item.repsMin} повторов. ${fs > 1 ? 'Шаг вниз тут слишком большой, пробуем этот вес ещё раз.' : 'Повторяем вес — один слабый день ничего не решает.'}`, { failStreak: fs, memo: `в прошлый раз не добрал до ${item.repsMin} — сегодня цель добрать во всех подходах` }, 'miss')
     }
   }
 }
@@ -731,7 +751,7 @@ export function verdict(decisions: ProgressDecision[], sets: SetLog[], planned: 
   }
   for (const d of decisions.filter((x) => x.action === 'decrease' && !used.has(x.exerciseId))) {
     take(d)
-    const why = d.tag === 'plateau' ? '3 тренировки без роста, разгоняемся заново' : `второй раз подряд недобор`
+    const why = d.tag === 'plateau' ? '3 тренировки без роста, разгоняемся заново' : 'недобор несколько тренировок подряд'
     lines.push(`Вес вниз: ${exName(d.exerciseId)} ${fmtKg(d.oldKg)} → ${kgOf(d.exerciseId, d.newKg)} — ${why}.`)
   }
   for (const d of decisions.filter((x) => x.tag === 'lowered' && !used.has(x.exerciseId))) {

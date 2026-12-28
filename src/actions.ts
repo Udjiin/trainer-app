@@ -1,4 +1,4 @@
-import { DELOAD_WEEKS, START_E1RM, type DayId, type SlotId } from './data/program'
+import { DAYS, DELOAD_WEEKS, EXERCISES, START_E1RM, type DayId, type SlotId } from './data/program'
 import { db, getMeta, setMeta } from './db'
 import { sKey, wKey } from './merge'
 import { dayInfo, daysBetween, isoDate } from './engine/calendar'
@@ -122,6 +122,29 @@ function decide(w: Workout, plan: PlannedWorkout, sets: SetLog[], states: Record
     .filter((d): d is NonNullable<typeof d> => d !== null)
 }
 
+/**
+ * После лёгкой тренировки усталость базовых сбрасываем у всех, даже если упражнение пропустил или заменил.
+ * Иначе счётчик не обнуляется и каждая следующая такая тренировка снова «лёгкая».
+ */
+function rested(w: Workout, states: Record<string, ExerciseState | undefined>): ExerciseState[] {
+  if (!w.light) return []
+  return DAYS[w.dayId].items
+    .filter((pr) => EXERCISES[pr.exerciseId].main)
+    .map((pr) => states[pr.exerciseId])
+    .filter((s): s is ExerciseState => !!s?.struggle)
+    .map((s) => ({ ...s, struggle: 0 }))
+}
+
+/** Версия правил тренера. Увеличить, если правила изменились и веса нужно один раз пересчитать по истории. */
+const COACH_REV = 2
+
+/** После обновления правил один раз пересчитать веса по всем тренировкам. */
+export async function applyCoachRules() {
+  if ((await getMeta('coachRev', 1)) >= COACH_REV) return
+  if (await db.workouts.where('status').equals('done').count()) await recomputeStates()
+  await setMeta('coachRev', COACH_REV)
+}
+
 /** Удалить завершённую (или ошибочную) тренировку и пересчитать веса по оставшимся. */
 export async function deleteWorkout(id: number) {
   const w0 = await db.workouts.get(id)
@@ -147,6 +170,7 @@ async function recomputeStatesTx() {
     for (const w of done) {
       const sets = await db.sets.where('workoutId').equals(w.id!).toArray()
       for (const d of decide(w, planFor(w, states), sets, states)) states[d.exerciseId] = d.state
+      for (const s of rested(w, states)) states[s.exerciseId] = s
       if (w.test && states.bench) {
         const best = Math.max(START_E1RM, states.bench.bestE1rm ?? 0)
         states.bench = { ...states.bench, weight: Math.floor((best * 0.78) / 2.5) * 2.5, holdKg: undefined, failStreak: 0 }
@@ -179,6 +203,8 @@ export async function finishWorkout(id: number, effort: number, notes: string) {
         reason: d.reason,
       })
     }
+    const after = { ...states, ...Object.fromEntries(decisions.map((d) => [d.exerciseId, d.state])) }
+    for (const s of rested(w, after)) await db.states.put(s)
     await db.workouts.update(id, { status: 'done', finishedAt: Date.now(), updatedAt: Date.now(), effort, notes, verdict: lines })
   })
   if (w.test) {

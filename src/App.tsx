@@ -4,6 +4,7 @@ import { BrowserRouter, NavLink, Route, Routes, useLocation } from 'react-router
 import { db, requestPersist } from './db'
 import { setOverrides } from './engine/calendar'
 import type { SlotId } from './data/program'
+import { applyCoachRules } from './actions'
 import { startSync } from './sync'
 import { More } from './routes/More'
 import { Plan } from './routes/Plan'
@@ -54,7 +55,10 @@ function TabBar() {
 export default function App() {
   useEffect(() => {
     requestPersist().catch(() => {})
-    startSync()
+    // веса пересчитываем до синка, чтобы в облако ушли уже правильные
+    void applyCoachRules()
+      .catch(() => {})
+      .finally(startSync)
   }, [])
   // перенос дней недели (хранится в meta и синхронизируется вместе с базой)
   const schedule = useLiveQuery(async () => ((await db.meta.get('schedule'))?.value as Record<string, SlotId> | undefined) ?? {}, [])

@@ -10,7 +10,7 @@ import { useCycleBase, useStates, useWorkouts } from '../ui/hooks'
 import { Button, Header, Pill, Sheet, cx } from '../ui/kit'
 import { useStart } from '../ui/useStart'
 
-const PHASE_TONE = { runin: 'text-mute', accum: 'text-lime', peak: 'text-ember', deload: 'text-sky' } as const
+const PHASE_TONE = { runin: 'text-mute', accum: 'text-mute', peak: 'text-mute', deload: 'text-mute' } as const
 
 export function Plan() {
   const today = isoDate()
@@ -40,8 +40,8 @@ export function Plan() {
     <div className="rise">
       <Header sub={`Цикл ${cycle} · цель жима ${fmtKg(cycleGoal(base))} кг`} title="План" />
       <div className="space-y-3 px-5">
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-mute">
-          <span className="flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-full bg-ok" /> сделано</span>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[14px] text-mute">
+          <span className="flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-full bg-accent" /> сделано</span>
           <span className="flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-full bg-rose" /> пропущено</span>
         </div>
         {Array.from({ length: CYCLE_WEEKS }, (_, i) => i + 1).map((week) => {
@@ -55,19 +55,19 @@ export function Plan() {
           const past = info.started && week < curWeek
           const doneN = dates.filter((d) => doneMap.has(`${cycle}-${week}-${dayInfo(d).slot}`)).length
           return (
-            <div key={week} className={cx('rounded-3xl p-4', isCur ? 'bg-card ring-1 ring-lime/40' : 'bg-card', past && 'opacity-60')}>
+            <div key={week} className={cx('rounded-3xl p-4', isCur ? 'bg-card ring-1 ring-white/25' : 'bg-card', past && 'opacity-60')}>
               <div className="flex items-start justify-between">
                 <div>
                   <div className="flex items-center gap-2">
-                    <span className="text-[19px] font-bold">Неделя {week}</span>
-                    {isCur && <Pill tone="lime">сейчас</Pill>}
+                    <span className="text-[20px] font-bold">Неделя {week}</span>
+                    {isCur && <Pill>сейчас</Pill>}
                   </div>
-                  <div className={cx('text-[13px] font-semibold', PHASE_TONE[phase])}>{week === 12 ? 'Разгрузка + тест жима' : PHASE_NAME[phase]}</div>
+                  <div className={cx('text-[14px] font-semibold', PHASE_TONE[phase])}>{week === 12 ? 'Разгрузка + тест жима' : PHASE_NAME[phase]}</div>
                 </div>
                 <div className="text-right">
-                  <div className="text-[12px] text-mute">Жим лёжа</div>
+                  <div className="text-[13px] text-mute">Жим лёжа</div>
                   <div className="text-[17px] font-bold tabular">{week === 12 ? 'тест на максимум' : benchKg}</div>
-                  {week !== 12 && <div className="text-[12px] text-mute">{benchSets}</div>}
+                  {week !== 12 && <div className="text-[13px] text-mute">{benchSets}</div>}
                 </div>
               </div>
               <div className="mt-3 flex gap-1.5">
@@ -83,17 +83,17 @@ export function Plan() {
                       onClick={() => setOpen(d)}
                       className={cx(
                         'press flex flex-1 flex-col items-center rounded-xl py-2',
-                        done ? 'bg-ok text-black' : rest ? 'bg-transparent' : miss ? 'bg-rose text-white' : 'bg-card2',
+                        done ? 'bg-accent/20 text-accent' : rest ? 'bg-transparent' : miss ? 'bg-rose/20 text-rose' : 'bg-card2',
                         isToday && 'ring-2 ring-ink',
                       )}
                     >
-                      <span className={cx('text-[10px] font-semibold uppercase', done ? 'text-black/60' : miss ? 'text-white/80' : 'text-mute')}>{weekdayShort(d)}</span>
-                      <span className={cx('mt-0.5 text-[12px] font-semibold', rest ? 'text-mute/60' : done || miss ? '' : 'text-ink')}>{rest ? 'отдых' : done ? '✓' : DAYS[di.slot as DayId].short}</span>
+                      <span className={cx('text-[12px] font-semibold uppercase', done || miss ? '' : 'text-mute')}>{weekdayShort(d)}</span>
+                      <span className={cx('mt-0.5 text-[13px] font-semibold', rest ? 'text-mute/80' : done || miss ? '' : 'text-ink')}>{rest ? 'отдых' : done ? '✓' : DAYS[di.slot as DayId].short}</span>
                     </button>
                   )
                 })}
               </div>
-              <div className="mt-2 flex justify-between text-[12px] text-mute">
+              <div className="mt-2 flex justify-between text-[13px] text-mute">
                 <span>
                   {shortDate(dates[0])} – {shortDate(dates[6])}
                 </span>
@@ -107,7 +107,7 @@ export function Plan() {
       <Sheet open={open !== null} onClose={() => (setOpen(null), setConfirmDel(false))} title={selPlan ? selPlan.title : 'Отдых'}>
         {sel && (
           <div className="pb-4">
-            <div className="mb-3 text-[14px] text-mute">
+            <div className="mb-3 text-[15px] text-mute">
               {selPlan && `${selPlan.subtitle} · `}{weekdayShort(sel.date)}, {humanDate(sel.date)} · неделя {sel.week || 1}
               {sel.isDeload && ' · разгрузка'}
             </div>
@@ -119,7 +119,7 @@ export function Plan() {
                       <ExerciseThumb id={it.exercise.id} />
                       <div className="min-w-0 flex-1">
                         <div className="truncate text-[15px] font-semibold">{it.exercise.short ?? it.exercise.name}</div>
-                        <div className="text-[13px] leading-snug text-mute">{setsText(it)}{it.superset && <span className="text-sky"> · суперсет</span>}</div>
+                        <div className="text-[14px] leading-snug text-mute">{setsText(it)}{it.superset && <span className="text-mute"> · суперсет</span>}</div>
                       </div>
                       <div className="shrink-0 text-[15px] font-bold tabular">{weightText(it)}</div>
                     </button>
@@ -132,12 +132,12 @@ export function Plan() {
                         Открыть разбор
                       </Button>
                       {!confirmDel ? (
-                        <button onClick={() => setConfirmDel(true)} className="press mt-3 w-full py-2 text-center text-[15px] font-semibold text-rose">
+                        <button onClick={() => setConfirmDel(true)} className="press mt-3 h-11 w-full text-center text-[15px] font-semibold text-rose">
                           Удалить тренировку
                         </button>
                       ) : (
                         <div className="mt-3 rounded-2xl bg-card2 p-3">
-                          <div className="text-[14px]">Удалить тренировку и её подходы? Веса пересчитаются, как будто её не было.</div>
+                          <div className="text-[15px]">Удалить тренировку и её подходы? Веса пересчитаются, как будто её не было.</div>
                           <div className="mt-3 flex gap-2">
                             <Button kind="soft" className="flex-1" onClick={() => setConfirmDel(false)}>
                               Отмена

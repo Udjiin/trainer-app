@@ -41,7 +41,7 @@ function TabBar() {
             key={t.to}
             to={t.to}
             end={t.to === '/'}
-            className={({ isActive }) => cx('press flex h-[50px] flex-1 flex-col items-center justify-center gap-0.5 rounded-full text-[11px] font-semibold', isActive ? 'glass-drop text-lime' : 'text-ink/60')}
+            className={({ isActive }) => cx('press flex h-[50px] flex-1 flex-col items-center justify-center gap-0.5 rounded-full text-[12px] font-semibold', isActive ? 'bg-white/[0.12] text-white' : 'text-ink/60')}
           >
             <Icon name={t.icon} size={22} />
             {t.label}

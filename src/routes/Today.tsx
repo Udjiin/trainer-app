@@ -7,13 +7,14 @@ import { db } from '../db'
 import { addDays, dayInfo, daysBetween, getOverrides, humanDate, isoDate, parseIso, planShift, weekDates, weekdayShort } from '../engine/calendar'
 import { applyShift, resetShift } from '../actions'
 import { estimateMin, fmtKg, lightReason, planWorkout } from '../engine/coach'
-import { useCycleBase, useStates, useWorkouts } from '../ui/hooks'
+import { benchMax, useCycleBase, useStates, useWorkouts } from '../ui/hooks'
 import { ExerciseSheet, ExerciseThumb } from '../ui/ExerciseSheet'
 import { HOWTO, exImg } from '../data/howto'
 import { plural, setsShort, weightText } from '../ui/format'
-import { Button, Card, Icon, Pill, TrainerSays, cx } from '../ui/kit'
+import { Button, Card, Icon, Pill, Segments, TrainerSays, cx } from '../ui/kit'
 import { BodySheet } from '../ui/BodySheet'
 import { NutritionSheet } from '../ui/NutritionSheet'
+import { useHeroNav } from '../ui/transition'
 import { useStart } from '../ui/useStart'
 
 const WEEKDAY_FULL = ['Воскресенье', 'Понедельник', 'Вторник', 'Среда', 'Четверг', 'Пятница', 'Суббота']
@@ -22,6 +23,7 @@ const WEEKDAY_ACC = ['воскресенье', 'понедельник', 'вто
 
 export function Today() {
   const nav = useNavigate()
+  const heroNav = useHeroNav()
   const today = isoDate()
   const info0 = dayInfo(today)
   const beforeStart = !info0.started
@@ -81,7 +83,7 @@ export function Today() {
   const canShort = !!plan && !plan.light && !todayDone
   const heroEx = plan?.items.map((i) => i.exercise.id).find((x) => HOWTO[x])
   const newCycle = target.cycle > 1 && target.week === 1
-  const bench = states.bench?.bestE1rm ?? 77
+  const bench = benchMax(states)
   const doneThisWeek = dates.filter(isDone).length
 
   const trainerLines: string[] = beforeStart
@@ -95,20 +97,20 @@ export function Today() {
           : [target.slot === 'restPadel' ? 'Отдых или падел. Мобильность 15 минут — обязательно.' : 'День восстановления. 15 минут мобильности, белок 150+ г.']
 
   return (
-    <div className="rise">
+    <div className="rise" data-screen-ready>
       <div className="safe-top px-5 pb-2">
         <div className="pt-3 eyebrow text-mute">
           {WEEKDAY_FULL[new Date().getDay()]}, {humanDate(today)}
         </div>
         {sync.state === 'error' && (
-          <button onClick={() => nav('/more')} className="press mt-0.5 flex items-center gap-1.5 text-[13px] text-rose">
+          <button onClick={() => nav('/more')} className="press mt-0.5 flex items-center gap-1.5 text-[14px] text-rose">
             <span className="h-1.5 w-1.5 rounded-full bg-rose" /> Облако не синхронизируется ›
           </button>
         )}
         <div className="flex items-end justify-between">
           <h1 className="text-[34px] font-bold leading-tight tracking-tight">{beforeStart ? 'Завтра старт' : 'Сегодня'}</h1>
           {!beforeStart && (
-            <Pill tone={target.isDeload ? 'sky' : 'lime'}>
+            <Pill>
               Неделя {target.week} · {PHASE_NAME[weekPhase(target.week, target.cycle)]}
             </Pill>
           )}
@@ -131,9 +133,9 @@ export function Today() {
                 onClick={() => setSelIso(iso)}
                 className={cx('press flex flex-1 flex-col items-center gap-1 rounded-full py-2.5 transition', picked ? 'bg-white text-black' : 'bg-card')}
               >
-                <span className={cx('text-[11px] font-semibold uppercase', picked ? 'text-black/55' : isToday ? 'text-lime' : 'text-mute')}>{weekdayShort(iso)}</span>
-                <span className={cx('text-[17px] font-semibold tabular', !picked && isToday && 'text-lime')}>{Number(iso.slice(8))}</span>
-                <span className={cx('h-1.5 w-1.5 rounded-full', ok ? 'bg-lime' : miss ? 'bg-rose' : rest ? 'bg-transparent' : picked ? 'bg-black/25' : 'bg-white/20')} />
+                <span className={cx('text-[12px] font-semibold uppercase', picked ? 'text-black/55' : isToday ? 'text-ink' : 'text-mute')}>{weekdayShort(iso)}</span>
+                <span className={cx('text-[17px] font-semibold tabular')}>{Number(iso.slice(8))}</span>
+                <span className={cx('h-1.5 w-1.5 rounded-full', ok ? 'bg-accent' : miss ? 'bg-rose' : rest ? 'bg-transparent' : picked ? 'bg-black/25' : 'bg-white/20')} />
               </button>
             )
           })}
@@ -142,15 +144,15 @@ export function Today() {
         {trainerLines.length > 0 && <TrainerSays lines={trainerLines} />}
 
         {active && (
-          <Card className="glow border border-lime/30" onClick={() => nav(`/workout/${active.id}`)}>
+          <Card onClick={() => heroNav(`/workout/${active.id}`)}>
             <div className="flex items-center justify-between">
               <div>
-                <Pill tone="lime">
-                  <span className="h-2 w-2 animate-pulse rounded-full bg-lime" /> Идёт
+                <Pill>
+                  <span className="h-2 w-2 animate-pulse rounded-full bg-accent" /> Идёт
                 </Pill>
                 <div className="mt-2 text-[22px] font-bold">{DAYS[active.dayId].title}</div>
               </div>
-              <div className="flex h-14 w-14 items-center justify-center rounded-full bg-lime text-black">
+              <div className="flex h-14 w-14 items-center justify-center rounded-full bg-lime text-onlime">
                 <Icon name="play" />
               </div>
             </div>
@@ -160,31 +162,25 @@ export function Today() {
         {/* основная карточка дня */}
         {isTraining && plan && !active && (
           <div className="overflow-hidden rounded-[28px] bg-card">
-            <div className="relative -mb-2 h-[200px]">
-              {heroEx && <img src={exImg(heroEx, 1)} alt="" className="absolute inset-0 h-full w-full object-cover brightness-90 saturate-[0.7]" />}
+            <div className="hero relative -mb-2 h-[200px] overflow-hidden">
+              {heroEx && <img src={exImg(heroEx, 1)} alt="" className="absolute inset-0 h-full w-full photo object-cover" />}
               <div className="absolute inset-0 bg-gradient-to-b from-transparent via-transparent to-card" />
             </div>
             <div className="relative px-5 pb-5">
-            <div className="eyebrow text-lime">
+            <div className="eyebrow text-mute">
               {beforeStart ? `Вс, ${humanDate(START_DATE)}` : !isSelToday ? `${WEEKDAY_FULL[new Date(sel.date + 'T12:00').getDay()]}, ${humanDate(sel.date)}${plan.light ? ' · разгрузка' : ''}` : plan.light ? 'Лёгкая тренировка' : ''}
             </div>
-            <div className="mt-1 text-[30px] font-bold leading-[1.05]">{plan.title}</div>
+            <div className="mt-1 text-[28px] font-bold leading-[1.05]">{plan.title}</div>
             <div className="mt-1.5 text-[15px] text-mute">
               {plan.items.length} {plural(plan.items.length, 'упражнение', 'упражнения', 'упражнений')} · <span className="whitespace-nowrap">{plan.short ? `≈ ${estimateMin(plan.items)} мин` : '60–75 мин'}</span>
             </div>
 
             {canShort && !isFuture && (
-              <div className="mt-4 flex rounded-full bg-white/[0.06] p-1">
-                {[false, true].map((v) => (
-                  <button key={String(v)} onClick={() => setShort(v)} className={cx('press h-8 flex-1 rounded-full text-[14px] font-semibold', short === v ? 'glass-drop text-white' : 'text-mute')}>
-                    {v ? 'Мало времени' : 'Полная'}
-                  </button>
-                ))}
-              </div>
+              <Segments className="mt-4" options={[false, true]} value={short} onChange={setShort} render={(v) => (v ? 'Мало времени' : 'Полная')} />
             )}
             {/* главное действие — сразу под заголовком, без прокрутки */}
             {todayDone ? (
-              <div className="mt-4 flex items-center justify-center gap-2 rounded-full bg-lime/15 py-4 font-semibold text-lime">
+              <div className="mt-4 flex items-center justify-center gap-2 rounded-full bg-accent/15 py-4 font-semibold text-accent">
                 <Icon name="check" /> Сделано
               </div>
             ) : isFuture && canPull ? (
@@ -192,19 +188,19 @@ export function Today() {
                 <Button kind="soft" className="mt-4 w-full" onClick={pullToToday}>
                   <Icon name="swap" size={18} /> Сделать сегодня
                 </Button>
-                <div className="mt-2 text-center text-[13px] leading-snug text-mute">
+                <div className="mt-2 text-center text-[14px] leading-snug text-mute">
                   {todaySlot.startsWith('rest') ? `Поменяю местами: отдых переедет на ${selDayName}` : `Поменяю местами: «${DAYS[todaySlot as DayId].title}» переедет на ${selDayName}`}
                 </div>
               </>
             ) : isFuture ? (
               <div className="mt-4 rounded-full bg-white/[0.05] py-4 text-center text-[15px] text-mute">Запланировано на {humanDate(sel.date)}</div>
             ) : (
-              <Button className="glow mt-4 w-full" onClick={() => start(sel.date, sel.slot as DayId, plan.short)}>
+              <Button className="mt-4 w-full" onClick={() => start(sel.date, sel.slot as DayId, plan.short)}>
                 <Icon name="play" size={18} /> {beforeStart ? 'Начать сейчас' : plan.short ? 'Начать короткую' : isSelToday ? 'Начать тренировку' : 'Сделать сегодня'}
               </Button>
             )}
             {canSwap && (
-              <button onClick={swapDays} className="press mt-2 flex w-full items-center justify-center gap-1.5 py-1.5 text-[14px] text-mute">
+              <button onClick={swapDays} className="press mt-1 flex h-11 w-full items-center justify-center gap-1.5 text-[15px] text-mute">
                 <Icon name="swap" size={15} className="shrink-0" />
                 <span className="truncate">{tomorrowSlot.startsWith('rest') ? 'Перенести на завтра' : 'Поменять с завтрашней'}</span>
               </button>
@@ -220,9 +216,9 @@ export function Today() {
                   <ExerciseThumb id={it.exercise.id} />
                   <div className="min-w-0 flex-1">
                     <div className="truncate text-[15px] font-semibold">{it.exercise.short ?? it.exercise.name}</div>
-                    <div className="text-[13px] leading-snug text-mute">
+                    <div className="text-[14px] leading-snug text-mute">
                       {setsShort(it)}
-                      {it.superset && <span className="text-sky"> · суперсет</span>}
+                      {it.superset && <span className="text-mute"> · суперсет</span>}
                     </div>
                   </div>
                   <div className="shrink-0 text-right text-[15px] font-bold tabular">{weightText(it)}</div>
@@ -230,16 +226,16 @@ export function Today() {
               ))}
             </div>
 
-            <details className="mt-3 text-[14px] text-mute">
-              <summary className="cursor-pointer list-none text-center">Разминка 8 минут ▾</summary>
+            <details className="mt-3 text-[15px] text-mute">
+              <summary className="cursor-pointer list-none py-3 text-center">Разминка 8 минут ▾</summary>
               <ul className="mt-2 space-y-1">
                 {WARMUP[plan.dayId.startsWith('upper') ? 'upper' : 'lower'].map((w) => (
                   <li key={w}>• {w}</li>
                 ))}
               </ul>
             </details>
-            <details className="mt-2 text-[14px] text-mute">
-              <summary className="cursor-pointer list-none text-center">Заминка 5 минут ▾</summary>
+            <details className="text-[15px] text-mute">
+              <summary className="cursor-pointer list-none py-3 text-center">Заминка 5 минут ▾</summary>
               <ul className="mt-2 space-y-1">
                 {COOLDOWN.map((w) => (
                   <li key={w}>• {w}</li>
@@ -252,11 +248,11 @@ export function Today() {
 
         {!isTraining && !beforeStart && (
           <Card>
-            <div className="flex items-center gap-2 eyebrow text-sky">
+            <div className="flex items-center gap-2 eyebrow text-mute">
               <Icon name="leaf" size={16} /> {!isSelToday && `${weekdayShort(sel.date)}, ${humanDate(sel.date)} · `}{sel.slot === 'restPadel' ? 'Отдых / падел' : 'Отдых'}
             </div>
             <div className="mt-1 text-[22px] font-bold">Мобильность и осанка</div>
-            <div className="text-[14px] text-mute">15–20 минут дома</div>
+            <div className="text-[15px] text-mute">15–20 минут дома</div>
             {canPull && !todaySlot.startsWith('rest') && (
               <Button kind="soft" className="mt-3 w-full text-[15px]" onClick={pullToToday}>
                 <Icon name="swap" size={17} /> Перенести сюда сегодняшнюю
@@ -276,7 +272,7 @@ export function Today() {
                   <div key={iso} className="flex items-center justify-between">
                     <div>
                       <div className="font-semibold">{DAYS[d.slot as DayId].title}</div>
-                      <div className="text-[13px] text-mute">
+                      <div className="text-[14px] text-mute">
                         {weekdayShort(iso)}, {humanDate(iso)}
                       </div>
                     </div>
@@ -289,8 +285,8 @@ export function Today() {
             </div>
             {shift && (
               <div className="mt-4 border-t border-line pt-3">
-                <div className="text-[14px] text-mute">Или сдвинуть неделю, чтобы ничего не потерять:</div>
-                <div className="mt-2 space-y-1 text-[14px]">
+                <div className="text-[15px] text-mute">Или сдвинуть неделю, чтобы ничего не потерять:</div>
+                <div className="mt-2 space-y-1 text-[15px]">
                   {Object.entries(shift.assign)
                     .filter(([d]) => d >= today)
                     .sort()
@@ -302,9 +298,9 @@ export function Today() {
                     ))}
                 </div>
                 {shift.dropped.length > 0 && (
-                  <div className="mt-2 text-[13px] text-ember">Не влезает в неделю: {shift.dropped.map((x) => DAYS[x as DayId].title).join(', ')}.</div>
+                  <div className="mt-2 text-[14px] text-ember">Не влезает в неделю: {shift.dropped.map((x) => DAYS[x as DayId].title).join(', ')}.</div>
                 )}
-                <Button className="mt-3 w-full" onClick={() => applyShift(shift.assign)}>
+                <Button kind="soft" className="mt-3 w-full" onClick={() => applyShift(shift.assign)}>
                   Сдвинуть неделю
                 </Button>
               </div>
@@ -312,7 +308,7 @@ export function Today() {
           </Card>
         )}
         {shifted && !missed.length && (
-          <button onClick={() => resetShift(dates)} className="press w-full py-1 text-center text-[13px] text-mute">
+          <button onClick={() => resetShift(dates)} className="press h-11 w-full text-center text-[14px] text-mute">
             Неделя сдвинута · вернуть как было
           </button>
         )}
@@ -320,29 +316,29 @@ export function Today() {
         <Card onClick={() => setFoodOpen(true)}>
           <div className="flex items-center justify-between gap-3">
             <div>
-              <div className="flex items-center gap-1.5 text-[13px] text-mute">
+              <div className="flex items-center gap-1.5 text-[14px] text-mute">
                 <Icon name="leaf" size={16} /> Питание на день
               </div>
-              <div className="mt-1 text-[19px] font-bold">{NUTRITION.kcal}</div>
-              <div className="text-[13px] text-mute">белок {NUTRITION.protein} · меню и замены</div>
+              <div className="mt-1 text-[20px] font-bold">{NUTRITION.kcal}</div>
+              <div className="text-[14px] text-mute">белок {NUTRITION.protein} · меню и замены</div>
             </div>
-            <span className="text-[24px] text-mute">›</span>
+            <span className="text-[22px] text-mute">›</span>
           </div>
         </Card>
 
         <div className="grid grid-cols-2 gap-3">
           <Card onClick={() => setBodyOpen(true)}>
-            <div className="flex items-center gap-1.5 text-[13px] text-mute">
+            <div className="flex items-center gap-1.5 text-[14px] text-mute">
               <Icon name="scale" size={16} /> Вес тела
             </div>
             <div className="mt-2 text-[28px] font-bold tabular">
               {lastBody?.weightKg ? fmtKg(lastBody.weightKg) : '—'}
               <span className="ml-1 text-[15px] font-medium text-mute">кг</span>
             </div>
-            <div className="text-[12px] text-lime">+ записать</div>
+            <div className="text-[14px] text-mute">+ записать</div>
           </Card>
           <Card onClick={() => nav('/progress')}>
-            <div className="flex items-center gap-1.5 text-[13px] text-mute">
+            <div className="flex items-center gap-1.5 text-[14px] text-mute">
               <Icon name="bolt" size={16} /> Жим 1ПМ
             </div>
             <div className="mt-2 text-[28px] font-bold tabular">
@@ -350,13 +346,13 @@ export function Today() {
               <span className="ml-1 text-[15px] font-medium text-mute">/ {BENCH_GOAL}</span>
             </div>
             <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-line">
-              <div className="h-full rounded-full bg-lime" style={{ width: `${Math.min(100, (bench / BENCH_GOAL) * 100)}%` }} />
+              <div className="h-full rounded-full bg-accent" style={{ width: `${Math.min(100, (bench / BENCH_GOAL) * 100)}%` }} />
             </div>
           </Card>
         </div>
 
         {!beforeStart && (
-          <div className="text-center text-[13px] text-mute">
+          <div className="text-center text-[14px] text-mute">
             На этой неделе: {doneThisWeek} из 5 тренировок
           </div>
         )}
@@ -380,7 +376,7 @@ function MobilityList() {
     <div className="mt-3 space-y-1.5">
       {MOBILITY.map((m, i) => (
         <button key={m} onClick={() => toggle(i)} className="press flex w-full items-center gap-3 rounded-2xl bg-card2 px-3.5 py-3 text-left">
-          <span className={cx('flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2', done.includes(i) ? 'border-sky bg-sky text-black' : 'border-line')}>
+          <span className={cx('flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2', done.includes(i) ? 'border-accent bg-accent text-black' : 'border-line')}>
             {done.includes(i) && <Icon name="check" size={14} />}
           </span>
           <span className={cx('text-[15px]', done.includes(i) && 'text-mute line-through')}>{m}</span>

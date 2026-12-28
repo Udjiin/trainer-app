@@ -74,7 +74,7 @@ function Row({ icon, title, sub, onClick, tone = 'text-ink' }: { icon: string; t
       </span>
       <span className="min-w-0 flex-1">
         <span className="block font-semibold">{title}</span>
-        {sub && <span className="block truncate text-[13px] text-mute">{sub}</span>}
+        {sub && <span className="block truncate text-[14px] text-mute">{sub}</span>}
       </span>
       <span className="text-mute">›</span>
     </button>
@@ -121,47 +121,47 @@ export function More() {
       <Header sub="Данные и справка" title="Ещё" />
       <div className="space-y-4 px-5">
         {!standalone && (
-          <Card onClick={() => setPanel('install')} className="press border border-lime/30 bg-lime/10">
+          <Card onClick={() => setPanel('install')} className="press bg-card">
             <div className="flex items-center gap-3">
-              <Icon name="download" className="text-lime" />
+              <Icon name="download" />
               <div>
                 <div className="font-semibold">Установи на экран «Домой»</div>
-                <div className="text-[13px] text-mute">Так данные надёжнее и приложение во весь экран</div>
+                <div className="text-[14px] text-mute">Так данные надёжнее и приложение во весь экран</div>
               </div>
             </div>
           </Card>
         )}
 
-        <div className="-mb-1 px-1 pt-2 eyebrow text-mute">Справка</div>
+        <div className="!mb-2 px-1 pt-3 eyebrow text-mute">Справка</div>
         <Card className="!p-0 divide-y divide-line overflow-hidden">
-          <Row icon="timer" title="Напоминания в календарь" sub="Все тренировки цикла в Календарь iPhone" onClick={() => setPanel('calendar')} tone="text-sky" />
-          <Row icon="shield" title="Техника" sub="Чек-листы: присед, румынская тяга" onClick={() => setPanel('technique')} tone="text-lime" />
-          <Row icon="leaf" title="Питание" sub={`${NUTRITION.kcal} · белок ${NUTRITION.protein}`} onClick={() => setPanel('nutrition')} tone="text-ember" />
-          <Row icon="flame" title="Мобильность" sub="Комплекс на дни отдыха" onClick={() => setPanel('mobility')} tone="text-rose" />
+          <Row icon="timer" title="Напоминания в календарь" sub="Все тренировки цикла" onClick={() => setPanel('calendar')} />
+          <Row icon="shield" title="Техника" sub="Чек-листы: присед, румынская тяга" onClick={() => setPanel('technique')} />
+          <Row icon="leaf" title="Питание" sub={`${NUTRITION.kcal} · белок ${NUTRITION.protein}`} onClick={() => setPanel('nutrition')} />
+          <Row icon="flame" title="Мобильность" sub="Комплекс на дни отдыха" onClick={() => setPanel('mobility')} />
           <Row icon="info" title="Правила тренера" sub="Как тренер меняет веса" onClick={() => setPanel('rules')} />
         </Card>
 
-        <div className="-mb-1 px-1 pt-2 eyebrow text-mute">Зал</div>
+        <div className="!mb-2 px-1 pt-3 eyebrow text-mute">Зал</div>
         <DbStepCard />
         <RestSoundCard />
 
-        <div className="-mb-1 px-1 pt-2 eyebrow text-mute">Данные</div>
+        <div className="!mb-2 px-1 pt-3 eyebrow text-mute">Данные</div>
         <SyncCard />
 
         <Card className="!p-0 overflow-hidden">
           <div className="p-4 pb-3">
             <div className="flex items-center justify-between">
               <div className="eyebrow text-mute">Бэкап в файл</div>
-              <span className={cx('text-[13px] font-semibold', backupAge === null || backupAge > 7 ? 'text-ember' : 'text-lime')}>
+              <span className={cx('text-[14px] font-semibold', backupAge === null || backupAge > 7 ? 'text-ember' : 'text-accent')}>
                 {backupAge === null ? 'ещё не было' : backupAge === 0 ? 'сегодня' : `${backupAge} дн. назад`}
               </span>
             </div>
-            <div className="mt-1 text-[13px] text-mute">
+            <div className="mt-1 text-[14px] text-mute">
               На телефоне: {counts?.w ?? 0} трен., {counts?.s ?? 0} подх. Файл — запасной вариант к облаку.
               {persisted === true && ' Хранилище закреплено.'}
             </div>
             <div className="mt-3 grid grid-cols-2 gap-2">
-              <Button onClick={doExport}>
+              <Button kind="soft" onClick={doExport}>
                 <Icon name="upload" size={18} /> Сохранить
               </Button>
               <Button kind="soft" onClick={() => fileRef.current?.click()}>
@@ -179,22 +179,22 @@ export function More() {
                 e.target.value = ''
               }}
             />
-            {msg && <div className="mt-3 rounded-xl bg-card2 px-3 py-2 text-[14px]">{msg}</div>}
+            {msg && <div className="mt-3 rounded-xl bg-card2 px-3 py-2 text-[15px]">{msg}</div>}
           </div>
         </Card>
 
 
-        <button onClick={() => void hardRefresh()} className="press w-full py-2 text-center text-[14px] font-semibold text-sky">
+        <button onClick={() => void hardRefresh()} className="press h-11 w-full text-center text-[15px] font-medium text-ink/70">
           Обновить приложение до последней версии
         </button>
         <Card className="!bg-transparent">
           {!confirmWipe ? (
-            <button onClick={() => setConfirmWipe(true)} className="press w-full text-center text-[15px] font-semibold text-rose">
+            <button onClick={() => setConfirmWipe(true)} className="press h-11 w-full text-center text-[15px] font-semibold text-rose">
               Стереть все данные
             </button>
           ) : (
             <div className="space-y-2 text-center">
-              <div className="text-[14px]">Удалить всё без возврата? Сначала сохрани бэкап.</div>
+              <div className="text-[15px]">Удалить всё без возврата? Сначала сохрани бэкап.</div>
               <div className="grid grid-cols-2 gap-2">
                 <Button kind="soft" onClick={() => setConfirmWipe(false)}>
                   Отмена
@@ -213,14 +213,14 @@ export function More() {
             </div>
           )}
         </Card>
-        <div className="pb-2 text-center text-[12px] text-mute">Trainer · версия 4 · сборка {__BUILD__}</div>
+        <div className="pb-2 text-center text-[13px] text-mute">Trainer · версия 4 · сборка {__BUILD__}</div>
       </div>
 
       <Sheet open={panel === 'install'} onClose={() => setPanel(null)} title="Установка на iPhone">
         <ol className="space-y-3 text-[15px]">
           {['Открой этот сайт в Safari', 'Нажми «Поделиться» (квадрат со стрелкой)', 'Выбери «На экран «Домой»»', 'Запускай Trainer с иконки'].map((s, i) => (
             <li key={s} className="flex gap-3">
-              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-lime text-[14px] font-bold text-black">{i + 1}</span>
+              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-lime text-[15px] font-bold text-black">{i + 1}</span>
               <span className="pt-0.5">{s}</span>
             </li>
           ))}
@@ -243,7 +243,7 @@ export function More() {
             <Icon name="timer" size={18} /> Добавить в календарь
           </Button>
         </div>
-        <p className="mt-3 text-[13px] text-mute">
+        <p className="mt-3 text-[14px] text-mute">
           Первая — {humanDate(weekDates(1)[0])}, последняя — {humanDate(addDays(weekDates(CYCLE_WEEKS)[0], 5))}.
         </p>
       </Sheet>
@@ -252,7 +252,7 @@ export function More() {
         <div className="space-y-4">
           {TECHNIQUE.map((t) => (
             <div key={t.id}>
-              <div className="mb-1.5 font-semibold text-lime">{t.title}</div>
+              <div className="mb-1.5 font-semibold">{t.title}</div>
               <ul className="space-y-1.5 text-[15px]">
                 {t.points.map((p) => (
                   <li key={p} className="flex gap-2">
@@ -314,8 +314,8 @@ function DbStepCard() {
   const [step, setStep] = useState(getDbStep())
   return (
     <Card>
-      <div className="text-[16px] font-semibold">Шаг гантелей</div>
-      <div className="mt-0.5 text-[13px] text-mute">После 10 кг. Тренер советует только такие веса.</div>
+      <div className="text-[17px] font-semibold">Шаг гантелей</div>
+      <div className="mt-0.5 text-[14px] text-mute">После 10 кг. Тренер советует только такие веса.</div>
       <div className="mt-3">
         <Chips
           options={[2, 2.5]}
@@ -335,8 +335,8 @@ function RestSoundCard() {
   return (
     <Card className="flex items-center gap-3">
       <div className="min-w-0 flex-1">
-        <div className="text-[16px] font-semibold">Сигнал конца отдыха</div>
-        <div className="mt-0.5 text-[13px] text-mute">Поверх музыки. Беззвучный режим должен быть выключен.</div>
+        <div className="text-[17px] font-semibold">Сигнал конца отдыха</div>
+        <div className="mt-0.5 text-[14px] text-mute">Поверх музыки. Беззвучный режим должен быть выключен.</div>
       </div>
       <Button kind="soft" className="shrink-0" onClick={() => void playRestOver()}>
         Послушать
@@ -350,26 +350,26 @@ function SyncCard() {
   const [key, setKey] = useState(getSyncKey())
   const [editing, setEditing] = useState(!getSyncKey())
   const backupAt = st.state === 'busy' ? null : syncBackupAt()
-  const tone = st.state === 'ok' ? 'text-lime' : st.state === 'error' ? 'text-rose' : 'text-mute'
+  const tone = st.state === 'ok' ? 'text-accent' : st.state === 'error' ? 'text-rose' : 'text-mute'
   const label =
     st.state === 'off' ? 'выключена' : st.state === 'busy' ? 'синхронизирую…' : st.state === 'error' ? 'ошибка' : st.state === 'ok' ? ago(st.at) : 'ожидает'
   return (
     <Card>
       <div className="flex items-center justify-between">
         <div className="eyebrow text-mute">Облако</div>
-        <span className={cx('text-[13px] font-semibold', tone)}>{label}</span>
+        <span className={cx('text-[14px] font-semibold', tone)}>{label}</span>
       </div>
-      {st.state === 'error' && <div className="mt-1 text-[13px] text-rose">{st.error}</div>}
+      {st.state === 'error' && <div className="mt-1 text-[14px] text-rose">{st.error}</div>}
       {editing ? (
         <div className="mt-3 space-y-2">
-          <p className="text-[13px] text-mute">Введи ключ синхронизации (тот же, что в настройках Netlify как SYNC_KEY). Один раз на каждом устройстве.</p>
+          <p className="text-[14px] text-mute">Введи ключ синхронизации (тот же, что в настройках Netlify как SYNC_KEY). Один раз на каждом устройстве.</p>
           <input
             value={key}
             onChange={(e) => setKey(e.target.value)}
             placeholder="Ключ синхронизации"
             autoCapitalize="off"
             autoCorrect="off"
-            className="h-12 w-full rounded-2xl bg-card2 px-4 text-[16px] outline-none placeholder:text-mute"
+            className="h-12 w-full rounded-2xl bg-card2 px-4 text-[17px] outline-none placeholder:text-mute"
           />
           <Button
             className="w-full"
@@ -385,7 +385,7 @@ function SyncCard() {
         </div>
       ) : (
         <div className="mt-2">
-          <p className="text-[13px] text-mute">Тренировки сохраняются в облако автоматически. Данные с разных устройств объединяются, ничего не затирается.</p>
+          <p className="text-[14px] text-mute">Тренировки сохраняются в облако автоматически. Данные с разных устройств объединяются, ничего не затирается.</p>
           <div className="mt-3 grid grid-cols-2 gap-2">
             <Button kind="soft" onClick={() => void syncNow()}>
               Сейчас
@@ -400,7 +400,7 @@ function SyncCard() {
                 if (!confirm('Вернуть данные на этом устройстве к состоянию до последнего обновления из облака?')) return
                 await restoreSyncBackup()
               }}
-              className="press mt-2 w-full py-1 text-center text-[13px] text-mute"
+              className="press mt-2 min-h-11 w-full text-center text-[14px] text-mute"
             >
               Откатить последнее обновление из облака ({new Date(backupAt).toLocaleString('ru-RU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })})
             </button>

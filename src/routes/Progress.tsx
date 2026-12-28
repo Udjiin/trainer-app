@@ -3,15 +3,15 @@ import { useMemo, useState } from 'react'
 import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { BENCH_GOAL, BENCH_CYCLE_GOAL, BODY_GOAL, EXERCISES, START_DATE, START_E1RM, TEST_DATE } from '../data/program'
 import { db } from '../db'
-import { daysBetween, parseIso, shortDate } from '../engine/calendar'
+import { daysBetween, isoDate, parseIso, shortDate } from '../engine/calendar'
 import { e1rm, fmtKg } from '../engine/coach'
 import { BodySheet } from '../ui/BodySheet'
 import { ExerciseSheet, ExerciseThumb } from '../ui/ExerciseSheet'
-import { useStates, useWorkouts } from '../ui/hooks'
+import { benchMax, useStates, useWorkouts } from '../ui/hooks'
 import { Card, Header, Icon } from '../ui/kit'
 
 const ts = (iso: string) => parseIso(iso).getTime()
-const axis = { stroke: '#8b919c', fontSize: 11, tickLine: false, axisLine: false }
+const axis = { stroke: '#8e8e93', fontSize: 12, tickLine: false, axisLine: false }
 
 export function Progress() {
   const workouts = useWorkouts()
@@ -54,7 +54,7 @@ export function Progress() {
       })
   }, [body])
 
-  const bestBench = Math.max(START_E1RM, states.bench?.bestE1rm ?? 0)
+  const bestBench = benchMax(states)
   const lastBody = bodyData.at(-1)
   const firstBody = bodyData[0]
   const weeksSpan = lastBody && firstBody ? Math.max(1, (lastBody.t - firstBody.t) / (7 * 86_400_000)) : 1
@@ -70,28 +70,28 @@ export function Progress() {
       <div className="space-y-4 px-5">
         <div className="grid grid-cols-3 gap-2">
           <Card className="text-center">
-            <div className="text-[12px] text-mute">Тренировок</div>
-            <div className="mt-1 text-[24px] font-bold tabular">{done.length}</div>
+            <div className="text-[13px] text-mute">Тренировок</div>
+            <div className="mt-1 text-[22px] font-bold tabular">{done.length}</div>
           </Card>
           <Card className="text-center">
-            <div className="text-[12px] text-mute">Подходов</div>
-            <div className="mt-1 text-[24px] font-bold tabular">{sets.length}</div>
+            <div className="text-[13px] text-mute">Подходов</div>
+            <div className="mt-1 text-[22px] font-bold tabular">{sets.length}</div>
           </Card>
           <Card className="text-center">
-            <div className="text-[12px] text-mute">Тоннаж</div>
-            <div className="mt-1 text-[24px] font-bold tabular">{Math.round(sets.reduce((a, s) => a + s.weight * s.reps, 0) / 1000)} т</div>
+            <div className="text-[13px] text-mute">Тоннаж</div>
+            <div className="mt-1 text-[22px] font-bold tabular">{Math.round(sets.reduce((a, s) => a + s.weight * s.reps, 0) / 1000)} т</div>
           </Card>
         </div>
 
         <Card>
           <div className="flex items-end justify-between">
             <div>
-              <div className="eyebrow text-lime">Жим лёжа · 1ПМ</div>
+              <div className="eyebrow text-mute">Жим лёжа · 1ПМ</div>
               <div className="mt-1 text-[34px] font-bold leading-none tabular">
-                {fmtKg(Math.round(bestBench * 2) / 2)} <span className="text-[16px] text-mute">кг</span>
+                {fmtKg(Math.round(bestBench * 2) / 2)} <span className="text-[17px] text-mute">кг</span>
               </div>
             </div>
-            <div className="text-right text-[13px] text-mute">
+            <div className="text-right text-[14px] text-mute">
               цель цикла <b className="text-ink">{fmtKg(BENCH_CYCLE_GOAL)}</b>
               <br />
               главная цель <b className="text-ink">{BENCH_GOAL}</b>
@@ -100,62 +100,62 @@ export function Progress() {
           <div className="-mx-2 mt-3 h-48">
             <ResponsiveContainer>
               <LineChart data={benchData} margin={{ top: 8, right: 12, left: -18, bottom: 0 }}>
-                <CartesianGrid stroke="#2a2e36" vertical={false} />
-                <XAxis dataKey="t" type="number" scale="time" domain={[ts(START_DATE), Math.max(ts(TEST_DATE), benchSeries.at(-1)?.t ?? 0)]} ticks={[ts(START_DATE), Math.round((ts(START_DATE) + ts(TEST_DATE)) / 2), ts(TEST_DATE)]} padding={{ left: 12, right: 22 }} tickFormatter={(t) => shortDate(new Date(t).toISOString().slice(0, 10))} {...axis} />
+                <CartesianGrid stroke="#242428" vertical={false} />
+                <XAxis dataKey="t" type="number" scale="time" domain={[ts(START_DATE), Math.max(ts(TEST_DATE), benchSeries.at(-1)?.t ?? 0)]} ticks={[ts(START_DATE), Math.round((ts(START_DATE) + ts(TEST_DATE)) / 2), ts(TEST_DATE)]} padding={{ left: 12, right: 22 }} tickFormatter={(t) => shortDate(isoDate(new Date(t)))} {...axis} />
                 <YAxis domain={[60, 105]} {...axis} />
-                <ReferenceLine y={BENCH_GOAL} stroke="#ff7a45" strokeDasharray="4 4" label={{ value: '100', fill: '#ff7a45', fontSize: 11, position: 'insideTopRight' }} />
+                <ReferenceLine y={BENCH_GOAL} stroke="#8e8e93" strokeDasharray="4 4" label={{ value: '100', fill: '#8e8e93', fontSize: 12, position: 'insideTopRight' }} />
                 <Tooltip
-                  contentStyle={{ background: '#1d2026', border: 'none', borderRadius: 12 }}
-                  labelFormatter={(t) => shortDate(new Date(Number(t)).toISOString().slice(0, 10))}
+                  contentStyle={{ background: '#1c1c1f', border: 'none', borderRadius: 12 }}
+                  labelFormatter={(t) => shortDate(isoDate(new Date(Number(t))))}
                   formatter={(v, n) => [`${v} кг`, n === 'plan' ? 'план' : '1ПМ']}
                 />
-                <Line dataKey="plan" stroke="#8b919c" strokeDasharray="5 5" dot={false} connectNulls isAnimationActive={false} />
-                <Line dataKey="e" stroke="#3ecf8e" strokeWidth={3} dot={{ r: 4, fill: '#3ecf8e' }} connectNulls isAnimationActive={false} />
+                <Line dataKey="plan" stroke="#8e8e93" strokeDasharray="5 5" dot={false} connectNulls isAnimationActive={false} />
+                <Line dataKey="e" stroke="var(--color-accent)" strokeWidth={3} dot={{ r: 4, fill: 'var(--color-accent)' }} connectNulls isAnimationActive={false} />
               </LineChart>
             </ResponsiveContainer>
           </div>
-          {benchSeries.length === 0 && <div className="text-center text-[13px] text-mute">Точки появятся после первой тренировки «Верх: тяжёлый жим»</div>}
+          {benchSeries.length === 0 && <div className="text-center text-[14px] text-mute">Точки появятся после первой тренировки «Верх: тяжёлый жим»</div>}
         </Card>
 
         <Card>
           <div className="flex items-end justify-between">
             <div>
-              <div className="eyebrow text-sky">Вес тела · среднее 7 дн.</div>
+              <div className="eyebrow text-mute">Вес тела · среднее 7 дн.</div>
               <div className="mt-1 text-[34px] font-bold leading-none tabular">
-                {lastBody ? fmtKg(lastBody.avg) : '—'} <span className="text-[16px] text-mute">кг</span>
+                {lastBody ? fmtKg(lastBody.avg) : '—'} <span className="text-[17px] text-mute">кг</span>
               </div>
             </div>
-            <button onClick={() => setBodyOpen(true)} className="press flex h-10 items-center gap-1 rounded-full bg-sky/15 px-3.5 text-[14px] font-semibold text-sky">
+            <button onClick={() => setBodyOpen(true)} className="press flex h-11 items-center gap-1 rounded-full bg-white/[0.08] px-4 text-[15px] font-semibold">
               <Icon name="plus" size={16} /> Замер
             </button>
           </div>
           {rate !== null && (
-            <div className="mt-2 text-[13px] text-mute">
-              Темп: <b className={rate < 0.2 ? 'text-ember' : rate > 0.6 ? 'text-ember' : 'text-lime'}>{rate >= 0 ? '+' : ''}{rate.toFixed(2).replace('.', ',')} кг/нед</b> · цель +0,25–0,5
+            <div className="mt-2 text-[14px] text-mute">
+              Темп: <b className={rate < 0.2 ? 'text-ember' : rate > 0.6 ? 'text-ember' : 'text-accent'}>{rate >= 0 ? '+' : ''}{rate.toFixed(2).replace('.', ',')} кг/нед</b> · цель +0,25–0,5
             </div>
           )}
           <div className="-mx-2 mt-3 h-44">
             {bodyData.length > 0 ? (
               <ResponsiveContainer>
                 <LineChart data={bodyData} margin={{ top: 8, right: 12, left: -18, bottom: 0 }}>
-                  <CartesianGrid stroke="#2a2e36" vertical={false} />
-                  <XAxis dataKey="t" type="number" scale="time" domain={['dataMin', 'dataMax']} tickFormatter={(t) => shortDate(new Date(t).toISOString().slice(0, 10))} {...axis} />
+                  <CartesianGrid stroke="#242428" vertical={false} />
+                  <XAxis dataKey="t" type="number" scale="time" domain={['dataMin', 'dataMax']} tickFormatter={(t) => shortDate(isoDate(new Date(t)))} {...axis} />
                   <YAxis domain={[(min: number) => Math.floor(min - 1), (max: number) => Math.max(BODY_GOAL[0], Math.ceil(max + 1))]} {...axis} />
-                  <ReferenceLine y={BODY_GOAL[0]} stroke="#6cc6ff" strokeDasharray="4 4" />
-                  <Tooltip contentStyle={{ background: '#1d2026', border: 'none', borderRadius: 12 }} labelFormatter={(t) => shortDate(new Date(Number(t)).toISOString().slice(0, 10))} />
-                  <Line dataKey="w" stroke="#6cc6ff55" dot={{ r: 2.5, fill: '#6cc6ff' }} strokeWidth={0} isAnimationActive={false} name="замер" />
-                  <Line dataKey="avg" stroke="#6cc6ff" strokeWidth={3} dot={false} isAnimationActive={false} name="среднее" />
+                  <ReferenceLine y={BODY_GOAL[0]} stroke="#e5e5ea" strokeDasharray="4 4" />
+                  <Tooltip contentStyle={{ background: '#1c1c1f', border: 'none', borderRadius: 12 }} labelFormatter={(t) => shortDate(isoDate(new Date(Number(t))))} />
+                  <Line dataKey="w" stroke="#e5e5ea55" dot={{ r: 2.5, fill: '#e5e5ea' }} strokeWidth={0} isAnimationActive={false} name="замер" />
+                  <Line dataKey="avg" stroke="#e5e5ea" strokeWidth={3} dot={false} isAnimationActive={false} name="среднее" />
                 </LineChart>
               </ResponsiveContainer>
             ) : (
-              <div className="flex h-full items-center justify-center text-[14px] text-mute">Нет замеров. Взвешивайся утром 3–4 раза в неделю.</div>
+              <div className="flex h-full items-center justify-center text-[15px] text-mute">Нет замеров. Взвешивайся утром 3–4 раза в неделю.</div>
             )}
           </div>
         </Card>
 
         <Card>
           <div className="mb-1 eyebrow text-mute">Упражнения</div>
-          <div className="mb-2 text-[13px] text-mute">Нажми — техника, история и график</div>
+          <div className="mb-2 text-[14px] text-mute">Нажми — техника, история и график</div>
           <div className="divide-y divide-line">
             {liftList.map((id) => {
               const st = states[id]

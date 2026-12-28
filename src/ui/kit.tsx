@@ -31,7 +31,7 @@ export function Button({
   type?: 'button' | 'submit'
 }) {
   const k: Record<BtnKind, string> = {
-    primary: 'bg-lime gloss text-black font-semibold',
+    primary: 'bg-lime text-onlime font-semibold',
     soft: 'bg-white/[0.08] text-ink font-medium',
     ghost: 'bg-transparent text-mute font-medium',
     danger: 'bg-rose/15 text-rose font-semibold',
@@ -54,7 +54,7 @@ export function Header({ title, sub, right, back }: { title: string; sub?: strin
       <div className="flex items-end justify-between gap-3 pt-2">
         <div className="min-w-0">
           {back && (
-            <button onClick={back} className="press -ml-1 mb-1 flex items-center gap-1 text-[15px] text-lime">
+            <button onClick={back} className="press -ml-1 mb-1 flex items-center gap-1 text-[15px] text-accent">
               <Icon name="back" size={18} /> Назад
             </button>
           )}
@@ -67,60 +67,71 @@ export function Header({ title, sub, right, back }: { title: string; sub?: strin
   )
 }
 
-export function Stepper({
-  value,
-  onChange,
-  step,
-  min = 0,
-  label,
-  unit,
-  big,
-}: {
-  value: number
-  onChange: (v: number) => void
-  step: number
-  min?: number
-  label: string
-  unit?: string
-  big?: boolean
-}) {
+/** Крупная строка ввода: минус и плюс по краям (попасть можно не глядя), число посередине, под ним — подпись. */
+export function Stepper({ value, onChange, step, min = 0, label }: { value: number; onChange: (v: number) => void; step: number; min?: number; label: string }) {
   // пока поле в фокусе — показываем то, что набрано (чтобы можно было ввести «62,5»)
   const [draft, setDraft] = useState<string | null>(null)
-  const dec = () => onChange(Math.max(min, Math.round((value - step) * 100) / 100))
-  const inc = () => onChange(Math.round((value + step) * 100) / 100)
+  const input = useRef<HTMLInputElement>(null)
+  const change = (dir: 1 | -1) => {
+    const next = Math.max(min, Math.round((value + dir * step) * 100) / 100)
+    if (next === value) return
+    onChange(next)
+    // число «перелистывается» в сторону изменения
+    if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+      input.current?.animate(
+        [
+          { transform: `translateY(${dir * 14}px)`, opacity: 0 },
+          { transform: 'none', opacity: 1 },
+        ],
+        { duration: 180, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' },
+      )
+  }
+  const btn = 'press flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-white/[0.09] text-ink'
   return (
-    <div className="min-w-0 flex-1 rounded-[20px] bg-white/[0.06] p-2">
-      <div className="text-center eyebrow text-mute">{label}</div>
-      <div className="mt-1 flex items-center justify-between">
-        <button onClick={dec} className="press flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/[0.08] text-[22px] font-light text-ink" aria-label="меньше">
-          −
-        </button>
-        <div className="tabular min-w-0 flex-1 text-center">
-          <input
-            inputMode="decimal"
-            enterKeyHint="done"
-            value={draft ?? fmtKg(value)}
-            onFocus={(e) => {
-              setDraft(fmtKg(value))
-              const el = e.currentTarget
-              setTimeout(() => el.select(), 0)
-            }}
-            onChange={(e) => {
-              const t = e.target.value.replace(/[^\d.,]/g, '')
-              setDraft(t)
-              const n = Number(t.replace(',', '.'))
-              if (t !== '' && !Number.isNaN(n)) onChange(n)
-            }}
-            onBlur={() => setDraft(null)}
-            onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
-            className={cx('w-full min-w-0 bg-transparent text-center font-bold outline-none', fmtKg(value).length >= 5 ? 'text-[22px]' : fmtKg(value).length === 4 ? 'text-[26px]' : big ? 'text-[34px]' : 'text-[28px]')}
-          />
-          {unit && <div className="-mt-1 text-[11px] text-mute">{unit}</div>}
-        </div>
-        <button onClick={inc} className="press flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/[0.08] text-[22px] font-light text-ink" aria-label="больше">
-          +
-        </button>
+    <div className="flex items-center gap-2 rounded-[24px] bg-white/[0.05] p-2">
+      <button onClick={() => change(-1)} className={btn} aria-label={`${label}: меньше`}>
+        <Icon name="minus" size={24} />
+      </button>
+      <div className="min-w-0 flex-1 text-center">
+        <input
+          ref={input}
+          inputMode="decimal"
+          enterKeyHint="done"
+          aria-label={label}
+          value={draft ?? fmtKg(value)}
+          onFocus={(e) => {
+            setDraft(fmtKg(value))
+            const el = e.currentTarget
+            setTimeout(() => el.select(), 0)
+          }}
+          onChange={(e) => {
+            const t = e.target.value.replace(/[^\d.,]/g, '')
+            setDraft(t)
+            const n = Number(t.replace(',', '.'))
+            if (t !== '' && !Number.isNaN(n)) onChange(n)
+          }}
+          onBlur={() => setDraft(null)}
+          onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+          className="block w-full min-w-0 bg-transparent text-center text-[34px] font-bold leading-[40px] tabular outline-none"
+        />
+        <div className="truncate text-[14px] leading-[18px] text-mute">{label}</div>
       </div>
+      <button onClick={() => change(1)} className={btn} aria-label={`${label}: больше`}>
+        <Icon name="plus" size={24} />
+      </button>
+    </div>
+  )
+}
+
+/** Переключатель из двух-трёх вариантов: выбранный — светлая плашка, без цвета. */
+export function Segments<T extends string | number | boolean>({ options, value, onChange, render, className }: { options: T[]; value: T; onChange: (v: T) => void; render: (v: T) => ReactNode; className?: string }) {
+  return (
+    <div className={cx('flex rounded-full bg-white/[0.06] p-1', className)}>
+      {options.map((o) => (
+        <button key={String(o)} onClick={() => onChange(o)} aria-pressed={value === o} className={cx('press h-11 flex-1 rounded-full text-[15px] font-semibold transition-colors', value === o ? 'bg-white/[0.14] text-white' : 'text-ink/60')}>
+          {render(o)}
+        </button>
+      ))}
     </div>
   )
 }
@@ -130,13 +141,11 @@ export function Chips<T extends string | number>({
   value,
   onChange,
   render,
-  tone = 'lime',
 }: {
   options: T[]
   value: T | null
   onChange: (v: T) => void
   render?: (v: T) => ReactNode
-  tone?: 'lime' | 'rose'
 }) {
   return (
     <div className="flex gap-2">
@@ -145,8 +154,8 @@ export function Chips<T extends string | number>({
           key={String(o)}
           onClick={() => onChange(o)}
           className={cx(
-            'press h-12 flex-1 rounded-full text-[16px] font-semibold tabular',
-            value === o ? (tone === 'lime' ? 'bg-lime text-black' : 'bg-rose text-white') : 'bg-white/[0.08] text-ink',
+            'press h-12 flex-1 rounded-full text-[17px] font-semibold tabular',
+            value === o ? 'bg-white text-black' : 'bg-white/[0.08] text-ink',
           )}
         >
           {render ? render(o) : String(o)}
@@ -219,14 +228,14 @@ export function Sheet({ open, onClose, children, title }: { open: boolean; onClo
         onTouchMove={onMove}
         onTouchEnd={onEnd}
         style={{ transform: drag ? `translateY(${drag}px)` : undefined, transition: startY.current === null ? 'transform 0.2s ease' : 'none' }}
-        className="glass-strong safe-bottom max-h-[88vh] w-full overflow-y-auto overscroll-contain rounded-t-[32px] px-5"
+        className="safe-bottom bg-[#161619] max-h-[88vh] w-full overflow-y-auto overscroll-contain rounded-t-[32px] px-5"
       >
         {/* при прокрутке шапка непрозрачная, чтобы текст не просвечивал под заголовком */}
         <div className={cx('sticky top-0 z-10 -mx-5 mb-3 px-5 pb-2 pt-2.5 transition-colors', scrolled && 'bg-[#161619] shadow-[0_1px_0_rgb(255_255_255/0.08)]')}>
           <div className="mx-auto h-[5px] w-9 rounded-full bg-white/25" />
           <div className="mt-2 flex items-start justify-between gap-3">
-            <h2 className="min-w-0 text-[21px] font-bold leading-tight">{title}</h2>
-            <button onClick={onClose} className="press -mr-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-full glass-drop text-mute" aria-label="закрыть">
+            <h2 className="min-w-0 text-[22px] font-bold leading-tight">{title}</h2>
+            <button onClick={onClose} className="press -mr-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/[0.08] text-ink/70" aria-label="закрыть">
               <Icon name="close" size={18} />
             </button>
           </div>
@@ -240,7 +249,7 @@ export function Sheet({ open, onClose, children, title }: { open: boolean; onClo
   )
 }
 
-export function Ring({ progress, size = 220, stroke = 12, children, color = 'var(--color-lime)' }: { progress: number; size?: number; stroke?: number; children?: ReactNode; color?: string }) {
+export function Ring({ progress, size = 220, stroke = 12, children, color = 'var(--color-accent)' }: { progress: number; size?: number; stroke?: number; children?: ReactNode; color?: string }) {
   const r = (size - stroke) / 2
   const c = 2 * Math.PI * r
   const p = Math.max(0, Math.min(1, progress))
@@ -269,22 +278,22 @@ export function Ring({ progress, size = 220, stroke = 12, children, color = 'var
 export function Pill({ children, tone = 'mute' }: { children: ReactNode; tone?: 'mute' | 'lime' | 'ember' | 'sky' | 'rose' }) {
   const t = {
     mute: 'bg-white/[0.08] text-mute',
-    lime: 'bg-lime/15 text-lime',
+    lime: 'bg-accent/15 text-accent',
     ember: 'bg-ember/15 text-ember',
     sky: 'bg-sky/15 text-sky',
     rose: 'bg-rose/15 text-rose',
   }[tone]
-  return <span className={cx('inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[12px] font-semibold', t)}>{children}</span>
+  return <span className={cx('inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[13px] font-semibold', t)}>{children}</span>
 }
 
 export function TrainerSays({ lines, compact }: { lines: string[]; compact?: boolean }) {
-  // заметка тренера: без «чата» — тонкая зелёная линия слева и спокойный текст
+  // заметка тренера: без «чата» — тонкая линия слева и спокойный текст
   return (
-    <div className={cx('rounded-[22px] bg-card py-3.5 pl-4 pr-4', compact ? 'text-[15px]' : 'text-[16px]')}>
+    <div className={cx('rounded-[22px] bg-card py-3.5 pl-4 pr-4', compact ? 'text-[15px]' : 'text-[17px]')}>
       <div className="flex gap-3">
-        <div className="w-[3px] shrink-0 rounded-full bg-lime/80" />
+        <div className="w-[3px] shrink-0 rounded-full bg-white/20" />
         <div className="min-w-0 flex-1">
-          <div className="mb-1 eyebrow text-lime">Тренер</div>
+          <div className="mb-1 eyebrow text-mute">Тренер</div>
           {lines.map((l, i) => (
             <p key={i} className="leading-snug text-ink/90 [&+p]:mt-1.5">
               {l}

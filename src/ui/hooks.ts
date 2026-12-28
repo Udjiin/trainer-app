@@ -59,3 +59,8 @@ export function useCycleBase(cycle: number): number {
   if (cycle <= 1) return START_E1RM
   return saved ?? Math.max(START_E1RM, Math.round((best ?? START_E1RM) * 2) / 2)
 }
+
+/** Максимум в жиме для показа: не ниже стартовой оценки. Одна цифра на всех экранах. */
+export function benchMax(states: Record<string, ExerciseState | undefined>): number {
+  return Math.max(START_E1RM, states.bench?.bestE1rm ?? 0)
+}
